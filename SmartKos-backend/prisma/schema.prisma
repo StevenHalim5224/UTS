@@ -1,0 +1,162 @@
+// Skema database SmartKos.
+// Nilai enum di database memakai huruf besar tanpa spasi; API menerjemahkannya
+// ke label yang dipakai frontend ("Belum Dibayar", "Menunggu Verifikasi", ...).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // Supabase: DATABASE_URL memakai connection pooler (port 6543),
+  // DIRECT_URL memakai session mode (port 5432) untuk migrasi.
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  PENGHUNI
+}
+
+enum StatusKamar {
+  KOSONG
+  TERISI
+}
+
+enum StatusTagihan {
+  BELUM_DIBAYAR
+  MENUNGGU_VERIFIKASI
+  LUNAS
+}
+
+enum TipeTransaksi {
+  PEMASUKAN
+  PENGELUARAN
+}
+
+enum StatusKeluhan {
+  PENDING
+  PROSES
+  SELESAI
+}
+
+enum StatusKlaim {
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+}
+
+model User {
+  id         String    @id @default(uuid())
+  nama       String
+  username   String    @unique
+  password   String
+  role       Role      @default(PENGHUNI)
+  penghuniId String?   @unique
+  penghuni   Penghuni? @relation(fields: [penghuniId], references: [id], onDelete: SetNull)
+  klaim      KlaimAkun?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+/// Permintaan penautan akun ke data penghuni (harus disetujui admin).
+model KlaimAkun {
+  id             String      @id @default(uuid())
+  userId         String      @unique
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nomorHp        String
+  status         StatusKlaim @default(MENUNGGU)
+  diajukanPada   DateTime    @default(now())
+  diputuskanPada DateTime?
+  catatan        String?
+
+  @@index([status])
+}
+
+model Kamar {
+  id       String      @id @default(uuid())
+  nomor    String      @unique
+  tipe     String
+  harga    Int
+  status   StatusKamar @default(KOSONG)
+  penghuni Penghuni[]
+  tagihan  Tagihan[]
+  keluhan  Keluhan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Penghuni {
+  id            String    @id @default(uuid())
+  nama          String
+  username      String?
+  nomorHp       String
+  tanggalMasuk  DateTime
+  tanggalKeluar DateTime?
+  kamarId       String?
+  kamar         Kamar?    @relation(fields: [kamarId], references: [id], onDelete: SetNull)
+  statusAktif   Boolean   @default(true)
+  tagihan       Tagihan[]
+  user          User?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nomorHp])
+  @@index([kamarId])
+}
+
+model Tagihan {
+  id               String        @id @default(uuid())
+  penghuniId       String?
+  penghuni         Penghuni?     @relation(fields: [penghuniId], references: [id], onDelete: SetNull)
+  /// Salinan nama saat tagihan terbit supaya riwayat tetap terbaca.
+  namaPenghuni     String
+  kamarId          String?
+  kamar            Kamar?        @relation(fields: [kamarId], references: [id], onDelete: SetNull)
+  /// Salinan nomor kamar saat tagihan terbit.
+  nomorKamar       String
+  periode          String
+  tanggalJatuhTempo DateTime
+  jumlah           Int
+  status           StatusTagihan @default(BELUM_DIBAYAR)
+  tanggalBayar     DateTime?
+  metode           String?
+  catatan          String?
+  buktiTransfer    String?
+  transaksi        Transaksi?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([penghuniId, periode])
+  @@index([periode])
+  @@index([status])
+}
+
+model Transaksi {
+  id         String         @id @default(uuid())
+  keterangan String
+  jumlah     Int
+  tipe       TipeTransaksi
+  tanggal    DateTime       @default(now())
+  tagihanId  String?        @unique
+  tagihan    Tagihan?       @relation(fields: [tagihanId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+}
+
+model Keluhan {
+  id         String        @id @default(uuid())
+  kamarId    String?
+  kamar      Kamar?        @relation(fields: [kamarId], references: [id], onDelete: SetNull)
+  nomorKamar String
+  kategori   String
+  deskripsi  String
+  status     StatusKeluhan @default(PENDING)
+  tanggal    DateTime      @default(now())
+
+  @@index([status])
+}

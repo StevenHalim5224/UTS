@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.local
+*.log
+
+# Variabel lingkungan berisi kredensial database (jangan di-commit).
+.env
+.env.*
+!.env.example
+
+# File upload bukti transfer.
+SmartKos-backend/uploads/
+
+.opencode
+.qodo
+AGENTS.md
+*.md
+!README.md
