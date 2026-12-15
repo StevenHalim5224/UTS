@@ -1,4 +1,15 @@
-import { BadgeCheck, LogOut, Pencil, Plus, ShieldQuestion, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  Check,
+  Copy,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Plus,
+  Send,
+  ShieldQuestion,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
@@ -26,6 +37,7 @@ const DataPenghuni = () => {
     keluarPenghuni,
     hapusDataPenghuniLama,
     setujuiKlaim,
+    resetPasswordPenghuni,
   } = useKos();
   const { notify } = useToast();
 
@@ -42,6 +54,18 @@ const DataPenghuni = () => {
     nama: string;
     setujui: boolean;
   } | null>(null);
+
+  const [resetTarget, setResetTarget] = useState<{
+    id: string;
+    nama: string;
+    nomorHp: string;
+  } | null>(null);
+  const [passwordHasil, setPasswordHasil] = useState<{
+    nama: string;
+    nomorHp: string;
+    password: string;
+  } | null>(null);
+  const [tersalin, setTersalin] = useState(false);
 
   const nomorKamarById = useMemo(
     () => new Map(kamar.map((k) => [k.id, k.nomor])),
@@ -113,6 +137,32 @@ const DataPenghuni = () => {
         : await hapusDataPenghuniLama(konfirmasi.id);
     if (!hasil.success) notify(hasil.message, "error");
     else notify(hasil.message);
+  };
+
+  const handleReset = async () => {
+    if (!resetTarget) return;
+    const hasil = await resetPasswordPenghuni(resetTarget.id);
+    if (!hasil.success || !hasil.passwordSementara) {
+      notify(hasil.message, "error");
+      return;
+    }
+    setPasswordHasil({
+      nama: resetTarget.nama,
+      nomorHp: resetTarget.nomorHp,
+      password: hasil.passwordSementara,
+    });
+    setTersalin(false);
+    notify(hasil.message);
+  };
+
+  const handleSalin = async () => {
+    if (!passwordHasil) return;
+    try {
+      await navigator.clipboard.writeText(passwordHasil.password);
+      setTersalin(true);
+    } catch {
+      notify("Gagal menyalin. Salin password secara manual.", "error");
+    }
   };
 
   const handleKlaim = async () => {
@@ -306,6 +356,22 @@ const DataPenghuni = () => {
                     </td>
                     <td>
                       <div className="flex flex-wrap justify-end gap-2">
+                        {p.userId && (
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() =>
+                              setResetTarget({
+                                id: p.id,
+                                nama: p.nama,
+                                nomorHp: p.nomorHp,
+                              })
+                            }
+                          >
+                            <KeyRound size={14} aria-hidden="true" /> Reset
+                            password
+                          </button>
+                        )}
                         {p.statusAktif ? (
                           <>
                             <button
@@ -472,6 +538,76 @@ const DataPenghuni = () => {
           onClose={() => setKonfirmasi(null)}
         />
       )}
+
+      {resetTarget && (
+        <ConfirmDialog
+          title="Reset password penghuni"
+          message={`Password lama ${resetTarget.nama} tidak bisa dipulihkan. Sistem akan membuat password sementara dan penghuni wajib menggantinya saat login.`}
+          confirmLabel="Ya, reset"
+          tone="danger"
+          onConfirm={() => void handleReset()}
+          onClose={() => setResetTarget(null)}
+        />
+      )}
+
+      {passwordHasil &&
+        (() => {
+          const nomorWa = passwordHasil.nomorHp
+            .replace(/\D/g, "")
+            .replace(/^0/, "62");
+          const pesanWa = `Halo ${passwordHasil.nama}, password sementara akun SmartKos Anda: ${passwordHasil.password}. Silakan masuk, lalu ganti password.`;
+          const linkWa = `https://wa.me/${nomorWa}?text=${encodeURIComponent(pesanWa)}`;
+          return (
+            <Modal
+              title="Password sementara"
+              onClose={() => setPasswordHasil(null)}
+            >
+              <div className="modal-body space-y-4">
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Password baru untuk <strong>{passwordHasil.nama}</strong>.
+                  Password ini hanya tampil sekali; setelah kotak ditutup,
+                  password tidak bisa dilihat lagi.
+                </p>
+                <div className="password-result">
+                  <code>{passwordHasil.password}</code>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => void handleSalin()}
+                  >
+                    {tersalin ? (
+                      <Check size={14} aria-hidden="true" />
+                    ) : (
+                      <Copy size={14} aria-hidden="true" />
+                    )}
+                    {tersalin ? "Tersalin" : "Salin"}
+                  </button>
+                </div>
+                <p className="form-hint">
+                  Penghuni wajib mengganti password ini saat login berikutnya.
+                  Sampaikan lewat WhatsApp atau langsung.
+                </p>
+              </div>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setPasswordHasil(null)}
+                >
+                  Tutup
+                </button>
+                <a
+                  className="btn-primary"
+                  href={linkWa}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Send size={15} aria-hidden="true" /> Kirim WhatsApp
+                </a>
+              </div>
+            </Modal>
+          );
+        })()}
 
       {klaimTarget && (
         <ConfirmDialog

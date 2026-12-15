@@ -1,8 +1,10 @@
+import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { ApiError } from "../lib/api-error.js";
 import { parseDateOnly, todayDate, toDateOnly } from "../lib/dates.js";
 import { asyncHandler, param } from "../lib/http.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
+import { buatPasswordSementara, SALT_ROUNDS } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 import { penghuniToApi } from "../lib/serialize.js";
 import { penghuniSchema } from "../lib/validation.js";
@@ -25,6 +27,7 @@ penghuniRouter.get(
     const daftar = await prisma.penghuni.findMany({
       where,
       orderBy: { tanggalMasuk: "desc" },
+      include: { user: { select: { id: true } } },
     });
 
     res.json({ success: true, data: daftar.map(penghuniToApi) });
@@ -180,6 +183,42 @@ penghuniRouter.post(
       success: true,
       message: `${target.nama} berhasil checkout.`,
       data: penghuniToApi(updated),
+    });
+  }),
+);
+
+/** Admin mereset password akun penghuni menjadi password sementara sekali pakai. */
+penghuniRouter.post(
+  "/:id/reset-password",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const target = await prisma.penghuni.findUnique({
+      where: { id: param(req, "id") },
+      include: { user: { select: { id: true, role: true } } },
+    });
+    if (!target) throw ApiError.notFound("Data penghuni tidak ditemukan.");
+    if (!target.user) {
+      throw ApiError.conflict("Penghuni ini belum punya akun untuk direset.");
+    }
+    if (target.user.role === "ADMIN") {
+      throw ApiError.forbidden(
+        "Password akun administrator bersifat tetap dan tidak dapat diubah.",
+      );
+    }
+
+    const passwordSementara = buatPasswordSementara(10);
+    await prisma.user.update({
+      where: { id: target.user.id },
+      data: {
+        password: await bcrypt.hash(passwordSementara, SALT_ROUNDS),
+        harusGantiPassword: true,
+      },
+    });
+
+    res.json({
+      success: true,
+      message: `Password ${target.nama} berhasil direset. Berikan password sementara ke penghuni.`,
+      passwordSementara,
     });
   }),
 );

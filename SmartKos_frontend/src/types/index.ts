@@ -24,6 +24,8 @@ export interface Penghuni {
   tanggalKeluar: string | null;
   kamarId: string;
   statusAktif: boolean;
+  /** Ada bila penghuni ini sudah punya akun login. */
+  userId?: string;
 }
 
 /** Permintaan penautan nomor HP ke data penghuni; harus disetujui admin. */
@@ -42,6 +44,8 @@ export interface User {
   nama: string;
   username: string;
   role: RoleUser;
+  /** true setelah admin mereset password; wajib ganti password saat login. */
+  harusGantiPassword?: boolean;
   /** Menghubungkan akun login dengan data penghuni (kamar & tagihan). */
   penghuniId?: string;
   klaim?: KlaimKamar;

@@ -53,6 +53,8 @@ model User {
   username   String    @unique
   password   String
   role       Role      @default(PENGHUNI)
+  /// true setelah admin mereset password; penghuni wajib menggantinya saat login.
+  harusGantiPassword Boolean @default(false)
   penghuniId String?   @unique
   penghuni   Penghuni? @relation(fields: [penghuniId], references: [id], onDelete: SetNull)
   klaim      KlaimAkun?

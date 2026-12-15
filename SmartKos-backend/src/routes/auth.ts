@@ -8,6 +8,7 @@ import { todayDate } from "../lib/dates.js";
 import { asyncHandler } from "../lib/http.js";
 import { catatGagalLogin, hapusRiwayatLogin, sisaBlokirLogin } from "../lib/login-limit.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
+import { SALT_ROUNDS } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 import { userToApi } from "../lib/serialize.js";
 import {
@@ -20,7 +21,6 @@ import { authenticate, authUserId, requirePenghuni } from "../middleware/auth.js
 
 export const authRouter = Router();
 
-const SALT_ROUNDS = 10;
 
 function buatToken(user: Pick<User, "id" | "role">): string {
   return jwt.sign({ role: user.role }, env.jwtSecret, {
@@ -176,7 +176,7 @@ authRouter.patch(
 
     await prisma.user.update({
       where: { id: userId },
-      data: { password: await bcrypt.hash(input.baru, SALT_ROUNDS) },
+      data: { password: await bcrypt.hash(input.baru, SALT_ROUNDS), harusGantiPassword: false },
     });
 
     res.json({ success: true, message: "Password berhasil diubah." });

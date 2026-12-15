@@ -217,6 +217,12 @@ const Auth = () => {
               <ArrowRight size={17} />
             </button>
           </form>
+
+          {isLoginMode && (
+            <p className="auth-note mt-4 text-center">
+              Lupa password? Hubungi admin.
+            </p>
+          )}
           
           <div className="mt-6 text-center text-sm text-slate-600">
             {isLoginMode ? "Belum punya akun? " : "Sudah punya akun? "}

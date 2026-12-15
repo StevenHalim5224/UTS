@@ -50,6 +50,12 @@ export interface PermintaanKlaim {
   sudahDipakai: boolean;
 }
 
+export interface HasilResetPassword {
+  success: boolean;
+  message: string;
+  passwordSementara?: string;
+}
+
 interface HasilBuatTagihan {
   dibuat: number;
   dilewati: number;
@@ -96,6 +102,7 @@ interface KosContextType {
     catatan?: string,
   ) => Promise<HasilAksi>;
   gantiPassword: (lama: string, baru: string) => Promise<HasilAksi>;
+  resetPasswordPenghuni: (penghuniId: string) => Promise<HasilResetPassword>;
 
   tambahPenghuni: (penghuniBaru: InputPenghuni) => Promise<HasilAksi>;
   editPenghuni: (id: string, dataBaru: InputPenghuni) => Promise<HasilAksi>;
@@ -331,7 +338,28 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
           method: "PATCH",
           body: { lama, baru },
         });
+        const me = await apiRequest<{ user: User }>("/auth/me");
+        setCurrentUser(me.user);
         return { success: true, message: hasil.message };
+      } catch (error) {
+        return { success: false, message: pesanError(error) };
+      }
+    },
+    [],
+  );
+
+  const resetPasswordPenghuni = useCallback(
+    async (penghuniId: string): Promise<HasilResetPassword> => {
+      try {
+        const hasil = await apiRequest<{ message: string; passwordSementara: string }>(
+          `/penghuni/${penghuniId}/reset-password`,
+          { method: "POST" },
+        );
+        return {
+          success: true,
+          message: hasil.message,
+          passwordSementara: hasil.passwordSementara,
+        };
       } catch (error) {
         return { success: false, message: pesanError(error) };
       }
@@ -616,6 +644,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       batalkanKlaim,
       setujuiKlaim,
       gantiPassword,
+      resetPasswordPenghuni,
       tambahPenghuni,
       editPenghuni,
       keluarPenghuni,
@@ -652,6 +681,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       batalkanKlaim,
       setujuiKlaim,
       gantiPassword,
+      resetPasswordPenghuni,
       tambahPenghuni,
       editPenghuni,
       keluarPenghuni,

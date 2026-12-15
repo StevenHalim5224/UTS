@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { prismaUji } = vi.hoisted(() => ({
   prismaUji: {
     $queryRaw: vi.fn(),
+    penghuni: {
+      findUnique: vi.fn(),
+    },
     user: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -141,6 +145,90 @@ describe("kualitas dasar", () => {
     expect(res.body.data.at(-1).periode).toBe(currentPeriode());
     expect(res.body.data.at(-1).pemasukan).toBe(1500000);
     expect(res.body.data[0].pemasukan).toBe(0);
+  });
+
+  it("menolak penghuni yang mereset password", async () => {
+    const res = await request(app)
+      .post("/api/penghuni/p-1/reset-password")
+      .set(auth("PENGHUNI"));
+
+    expect(res.status).toBe(403);
+    expect(prismaUji.penghuni.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("admin mereset password penghuni menjadi password sementara", async () => {
+    prismaUji.penghuni.findUnique.mockResolvedValueOnce({
+      id: "p-1",
+      nama: "Budi Santoso",
+      user: { id: "u-1", role: "PENGHUNI" },
+    });
+    prismaUji.user.update.mockResolvedValueOnce({});
+
+    const res = await request(app)
+      .post("/api/penghuni/p-1/reset-password")
+      .set(auth("ADMIN"));
+
+    expect(res.status).toBe(200);
+    expect(res.body.passwordSementara).toMatch(/^[A-Za-z0-9]{10}$/);
+    expect(res.body.message).toContain("Budi Santoso");
+    const data = prismaUji.user.update.mock.calls[0]?.[0]?.data;
+    expect(data.harusGantiPassword).toBe(true);
+    expect(data.password).not.toBe(res.body.passwordSementara);
+  });
+
+  it("menolak reset untuk penghuni yang belum punya akun", async () => {
+    prismaUji.penghuni.findUnique.mockResolvedValueOnce({
+      id: "p-2",
+      nama: "Tanpa Akun",
+      user: null,
+    });
+
+    const res = await request(app)
+      .post("/api/penghuni/p-2/reset-password")
+      .set(auth("ADMIN"));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain("belum punya akun");
+  });
+
+  it("login mengembalikan tanda wajib ganti password", async () => {
+    const hash = await bcrypt.hash("sementara1", 4);
+    prismaUji.user.findFirst.mockResolvedValueOnce({
+      id: "u-1",
+      nama: "Budi",
+      username: "budi",
+      password: hash,
+      role: "PENGHUNI",
+      penghuniId: "p-1",
+      harusGantiPassword: true,
+      klaim: null,
+    });
+
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ username: "budi", password: "sementara1" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.harusGantiPassword).toBe(true);
+  });
+
+  it("mengganti password menghapus tanda wajib ganti password", async () => {
+    const hash = await bcrypt.hash("sementara1", 4);
+    prismaUji.user.findUnique.mockResolvedValueOnce({
+      id: "u-penghuni",
+      role: "PENGHUNI",
+      password: hash,
+    });
+    prismaUji.user.update.mockResolvedValueOnce({});
+
+    const res = await request(app)
+      .patch("/api/auth/password")
+      .set(auth("PENGHUNI"))
+      .send({ lama: "sementara1", baru: "baru12345" });
+
+    expect(res.status).toBe(200);
+    const data = prismaUji.user.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data.harusGantiPassword).toBe(false);
   });
 
   it("memblokir login setelah 10 kali gagal", async () => {

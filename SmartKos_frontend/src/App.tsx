@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { KosProvider, useKos } from "./context/kosContext";
 import Auth from "./auth/Auth";
+import WajibGantiPassword from "./auth/WajibGantiPassword";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/Toast";
 import Sidebar from "./kos/Sidebar";
@@ -53,6 +54,7 @@ function ProtectedLayout() {
   const tanggal = useMemo(() => tanggalFormatter.format(new Date()), []);
 
   if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.harusGantiPassword) return <WajibGantiPassword />;
   const isAdmin = currentUser.role === "admin";
 
   return (
