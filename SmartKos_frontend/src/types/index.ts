@@ -75,6 +75,15 @@ export interface Transaksi {
   tanggal: string;
 }
 
+/** Satu batang pada grafik pemasukan bulanan di dashboard admin. */
+export interface GrafikBulanan {
+  /** Format YYYY-MM */
+  periode: string;
+  /** Label singkat, misal "Des 26" */
+  label: string;
+  pemasukan: number;
+}
+
 export interface Keluhan {
   id: string;
   kamarId: string;

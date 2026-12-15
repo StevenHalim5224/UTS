@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { daftarBulanTerakhir, parseDateOnly } from "../lib/dates.js";
 import { asyncHandler } from "../lib/http.js";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, requireAdmin } from "../middleware/auth.js";
@@ -40,6 +41,38 @@ dashboardRouter.get(
         pengeluaran,
         saldoBersih: pemasukan - pengeluaran,
       },
+    });
+  }),
+);
+
+interface BarisGrafik {
+  periode: string;
+  total: bigint | number | string;
+}
+
+/** Total pemasukan per bulan selama 12 bulan terakhir (bulan tanpa data = 0). */
+dashboardRouter.get(
+  "/grafik",
+  asyncHandler(async (_req, res) => {
+    const bulan = daftarBulanTerakhir(12);
+    const mulai = parseDateOnly(`${bulan[0]!.periode}-01`);
+
+    const baris = await prisma.$queryRaw<BarisGrafik[]>`
+      SELECT to_char("tanggal", 'YYYY-MM') AS periode, SUM("jumlah") AS total
+      FROM "Transaksi"
+      WHERE "tipe" = 'PEMASUKAN' AND "tanggal" >= ${mulai}
+      GROUP BY 1
+      ORDER BY 1
+    `;
+
+    const peta = new Map(baris.map((item) => [item.periode, Number(item.total)]));
+
+    res.json({
+      success: true,
+      data: bulan.map((item) => ({
+        ...item,
+        pemasukan: peta.get(item.periode) ?? 0,
+      })),
     });
   }),
 );

@@ -19,6 +19,7 @@ export default function Dashboard() {
     kamar,
     penghuni,
     transaksi,
+    grafikBulanan,
     keluhan,
     currentUser,
     penghuniSaya,
@@ -162,6 +163,8 @@ export default function Dashboard() {
     .filter((t) => t.tipe === "Pengeluaran")
     .reduce((total, t) => total + t.jumlah, 0);
   const laporanTerbuka = keluhan.filter((k) => k.status !== "Selesai").length;
+  const totalGrafik = grafikBulanan.reduce((total, item) => total + item.pemasukan, 0);
+  const puncakGrafik = Math.max(1, ...grafikBulanan.map((item) => item.pemasukan));
 
   const statistik = [
     {
@@ -270,6 +273,48 @@ export default function Dashboard() {
           </Link>
         </section>
       </div>
+
+      <section className="panel grafik-panel" aria-label="Grafik pemasukan 12 bulan">
+        <div className="panel-heading">
+          <div>
+            <h3>Pemasukan 12 bulan</h3>
+            <p>Total pemasukan tiap bulan dari transaksi yang tercatat.</p>
+          </div>
+          <span className="grafik-total">{rupiah(totalGrafik)}</span>
+        </div>
+        {grafikBulanan.length ? (
+          <div className="grafik-wrap">
+            <div
+              className="grafik-chart"
+              role="img"
+              aria-label={`Grafik batang pemasukan 12 bulan terakhir, total ${rupiah(totalGrafik)}`}
+            >
+              {grafikBulanan.map((item) => {
+                const tinggi =
+                  item.pemasukan > 0
+                    ? Math.max(4, Math.round((item.pemasukan / puncakGrafik) * 100))
+                    : 0;
+                return (
+                  <div className="grafik-kolom" key={item.periode}>
+                    <div
+                      className="grafik-batang-track"
+                      title={`${item.label}: ${rupiah(item.pemasukan)}`}
+                    >
+                      <div
+                        className={`grafik-batang${item.pemasukan > 0 ? "" : " kosong"}`}
+                        style={{ height: `${tinggi}%` }}
+                      />
+                    </div>
+                    <span className="grafik-label">{item.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="grafik-kosong">Belum ada data pemasukan.</p>
+        )}
+      </section>
 
       <section className="panel">
         <div className="panel-heading">

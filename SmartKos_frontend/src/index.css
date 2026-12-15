@@ -1455,6 +1455,63 @@ textarea:focus {
     min-height: 44px;
   }
 }
+.grafik-total {
+  font-size: 14px;
+  font-weight: 550;
+  color: #3f68a8;
+  white-space: nowrap;
+}
+.grafik-wrap {
+  padding: 4px 23px 24px;
+  overflow-x: auto;
+}
+.grafik-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(28px, 1fr));
+  gap: 12px;
+  align-items: end;
+  min-width: 520px;
+}
+.grafik-kolom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.grafik-batang-track {
+  width: 100%;
+  max-width: 34px;
+  height: 150px;
+  display: flex;
+  align-items: flex-end;
+  background: #f1f5ec;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.grafik-batang {
+  width: 100%;
+  background: #4b7ac1;
+  border-radius: 4px 4px 0 0;
+}
+.grafik-batang.kosong {
+  background: transparent;
+}
+.grafik-label {
+  font-size: 11px;
+  color: #5f7350;
+  white-space: nowrap;
+}
+.grafik-kosong {
+  padding: 0 23px 24px;
+  font-size: 13px;
+  color: #5f7350;
+}
+@media (max-width: 640px) {
+  .grafik-chart {
+    gap: 6px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

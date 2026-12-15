@@ -9,6 +9,7 @@ import {
 } from "react";
 import { ApiError, apiRequest, tokenStore } from "../api/client";
 import type {
+  GrafikBulanan,
   Kamar,
   Keluhan,
   Penghuni,
@@ -66,6 +67,8 @@ interface KosContextType {
   keluhan: Keluhan[];
   currentUser: User | null;
   permintaanKlaim: PermintaanKlaim[];
+
+  grafikBulanan: GrafikBulanan[];
 
   /** true selama permintaan ke API berjalan. */
   memuat: boolean;
@@ -146,6 +149,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
   const [keluhan, setKeluhan] = useState<Keluhan[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [permintaanKlaim, setPermintaanKlaim] = useState<PermintaanKlaim[]>([]);
+  const [grafikBulanan, setGrafikBulanan] = useState<GrafikBulanan[]>([]);
   const [memuat, setMemuat] = useState(false);
   const [siap, setSiap] = useState(false);
 
@@ -158,6 +162,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       setTransaksi([]);
       setKeluhan([]);
       setPermintaanKlaim([]);
+      setGrafikBulanan([]);
       return;
     }
 
@@ -179,10 +184,15 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       setKeluhan(keluhanRes.data);
 
       if (user.role === "admin") {
-        const klaimRes = await apiRequest<ResponsData<PermintaanKlaim[]>>("/klaim");
+        const [klaimRes, grafikRes] = await Promise.all([
+          apiRequest<ResponsData<PermintaanKlaim[]>>("/klaim"),
+          apiRequest<ResponsData<GrafikBulanan[]>>("/dashboard/grafik"),
+        ]);
         setPermintaanKlaim(klaimRes.data);
+        setGrafikBulanan(grafikRes.data);
       } else {
         setPermintaanKlaim([]);
+      setGrafikBulanan([]);
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -593,6 +603,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       keluhan,
       currentUser,
       permintaanKlaim,
+      grafikBulanan,
       memuat,
       siap,
       penghuniSaya,
@@ -628,6 +639,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       keluhan,
       currentUser,
       permintaanKlaim,
+      grafikBulanan,
       memuat,
       siap,
       penghuniSaya,

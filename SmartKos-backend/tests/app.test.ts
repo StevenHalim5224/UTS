@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prismaUji } = vi.hoisted(() => ({
   prismaUji: {
+    $queryRaw: vi.fn(),
     user: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("../src/lib/prisma.js", () => ({ prisma: prismaUji }));
 
 import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
+import { currentPeriode } from "../src/lib/dates.js";
 import { resetBatasLogin } from "../src/lib/login-limit.js";
 
 const app = createApp();
@@ -119,6 +121,26 @@ describe("kualitas dasar", () => {
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
     expect(res.body.message).toContain("tidak ditemukan");
+  });
+
+  it("menolak penghuni yang membuka grafik pemasukan", async () => {
+    const res = await request(app).get("/api/dashboard/grafik").set(auth("PENGHUNI"));
+
+    expect(res.status).toBe(403);
+  });
+
+  it("mengembalikan grafik pemasukan 12 bulan untuk admin", async () => {
+    prismaUji.$queryRaw.mockResolvedValueOnce([
+      { periode: currentPeriode(), total: 1500000n },
+    ]);
+
+    const res = await request(app).get("/api/dashboard/grafik").set(auth("ADMIN"));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(12);
+    expect(res.body.data.at(-1).periode).toBe(currentPeriode());
+    expect(res.body.data.at(-1).pemasukan).toBe(1500000);
+    expect(res.body.data[0].pemasukan).toBe(0);
   });
 
   it("memblokir login setelah 10 kali gagal", async () => {
