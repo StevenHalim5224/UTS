@@ -11,13 +11,16 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
+import PengingatJatuhTempo from "../components/PengingatJatuhTempo";
 import { useKos } from "../context/kosContext";
 import { formatTanggal, rupiah } from "../utils/format";
+import { daftarPengingat } from "../utils/pengingat";
 
 export default function Dashboard() {
   const {
     kamar,
     penghuni,
+    tagihan,
     transaksi,
     grafikBulanan,
     keluhan,
@@ -27,6 +30,11 @@ export default function Dashboard() {
     tagihanSaya,
   } = useKos();
   const isAdmin = currentUser?.role === "admin";
+
+  const pengingat = useMemo(
+    () => daftarPengingat(isAdmin ? tagihan : tagihanSaya),
+    [isAdmin, tagihan, tagihanSaya],
+  );
 
   const transaksiTerbaru = useMemo(
     () =>
@@ -118,6 +126,8 @@ export default function Dashboard() {
             </small>
           </article>
         </section>
+
+        <PengingatJatuhTempo pengingat={pengingat} ke="/tagihan-saya" />
 
         <div className="dashboard-panels">
           <section className="panel form-panel">
@@ -273,6 +283,8 @@ export default function Dashboard() {
           </Link>
         </section>
       </div>
+
+      <PengingatJatuhTempo pengingat={pengingat} ke="/keuangan" tampilkanPenghuni />
 
       <section className="panel grafik-panel" aria-label="Grafik pemasukan 12 bulan">
         <div className="panel-heading">

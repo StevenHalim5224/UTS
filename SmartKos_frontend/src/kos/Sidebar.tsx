@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useKos } from "../context/kosContext";
+import { daftarPengingat } from "../utils/pengingat";
 
 const adminMenus = [
   ["/dashboard", "Ringkasan", LayoutDashboard],
@@ -29,10 +30,12 @@ const penghuniMenus = [
 ] as const;
 
 export default function Sidebar() {
-  const { currentUser, logout } = useKos();
+  const { currentUser, logout, tagihan, tagihanSaya } = useKos();
 
   const isAdmin = currentUser?.role === "admin";
-  const displayMenus = isAdmin ? adminMenus : penghuniMenus
+  const displayMenus = isAdmin ? adminMenus : penghuniMenus;
+  const menuPengingat = isAdmin ? "/keuangan" : "/tagihan-saya";
+  const jumlahPengingat = daftarPengingat(isAdmin ? tagihan : tagihanSaya).length;
   return (
     <aside className="sidebar">
       <NavLink
@@ -57,6 +60,14 @@ export default function Sidebar() {
           >
             <Icon size={18} aria-hidden="true" />
             <span>{label}</span>
+            {jumlahPengingat > 0 && path === menuPengingat && (
+              <span
+                className="nav-badge"
+                aria-label={`${jumlahPengingat} tagihan jatuh tempo`}
+              >
+                {jumlahPengingat}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

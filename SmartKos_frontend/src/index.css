@@ -1512,6 +1512,70 @@ textarea:focus {
     gap: 6px;
   }
 }
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff0ef;
+  color: #a12e24;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+}
+.nav-item.active .nav-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+}
+.pengingat-panel.ada-terlambat {
+  border-color: #f3d3cf;
+}
+.pengingat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 23px 10px;
+}
+.pengingat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid #edf2e5;
+}
+.pengingat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #fffaf0;
+  color: #7a4a00;
+  flex-shrink: 0;
+}
+.pengingat-row.terlambat .pengingat-icon {
+  background: #fff0ef;
+  color: #a12e24;
+}
+.pengingat-info {
+  min-width: 0;
+}
+.pengingat-info strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+.pengingat-info small {
+  display: block;
+  font-size: 11px;
+  color: #5f7350;
+  margin-top: 3px;
+}
+.pengingat-row .badge {
+  margin-left: auto;
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
