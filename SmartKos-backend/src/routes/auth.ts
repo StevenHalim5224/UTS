@@ -6,6 +6,7 @@ import { env } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { todayDate } from "../lib/dates.js";
 import { asyncHandler } from "../lib/http.js";
+import { catatGagalLogin, hapusRiwayatLogin, sisaBlokirLogin } from "../lib/login-limit.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
 import { prisma } from "../lib/prisma.js";
 import { userToApi } from "../lib/serialize.js";
@@ -102,6 +103,14 @@ authRouter.post(
   "/login",
   asyncHandler(async (req, res) => {
     const input = loginSchema.parse(req.body);
+    const kunci = `${req.ip ?? "tanpa-ip"}|${input.username.toLowerCase()}`;
+
+    const menitBlokir = sisaBlokirLogin(kunci);
+    if (menitBlokir > 0) {
+      throw ApiError.tooManyRequests(
+        `Terlalu banyak percobaan login yang gagal. Coba lagi dalam ${menitBlokir} menit.`,
+      );
+    }
 
     const user = await prisma.user.findFirst({
       where: { username: { equals: input.username, mode: "insensitive" } },
@@ -110,8 +119,11 @@ authRouter.post(
 
     const cocok = user ? await bcrypt.compare(input.password, user.password) : false;
     if (!user || !cocok) {
+      catatGagalLogin(kunci);
       throw ApiError.unauthorized("Username atau Password salah.");
     }
+
+    hapusRiwayatLogin(kunci);
 
     res.json({
       success: true,

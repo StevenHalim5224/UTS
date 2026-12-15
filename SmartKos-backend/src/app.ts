@@ -3,6 +3,7 @@ import express from "express";
 import { env } from "./config/env.js";
 import { uploadDir } from "./lib/upload.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
+import { securityHeaders } from "./middleware/security.js";
 import { authRouter } from "./routes/auth.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { kamarRouter } from "./routes/kamar.js";
@@ -16,6 +17,7 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(securityHeaders);
   app.use(cors({ origin: env.corsOrigin }));
   app.use(express.json({ limit: "1mb" }));
 

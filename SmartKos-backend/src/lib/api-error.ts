@@ -29,4 +29,8 @@ export class ApiError extends Error {
   static conflict(message: string) {
     return new ApiError(409, message);
   }
+
+  static tooManyRequests(message = "Terlalu banyak permintaan. Coba lagi beberapa saat lagi.") {
+    return new ApiError(429, message);
+  }
 }

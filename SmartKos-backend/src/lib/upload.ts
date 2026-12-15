@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import multer from "multer";
 import { env } from "../config/env.js";
+import { ApiError } from "./api-error.js";
 
 /** Folder penyimpanan bukti transfer (di luar folder publik frontend). */
 export const uploadDir = path.resolve(process.cwd(), env.uploadDir);
@@ -29,7 +30,7 @@ export const uploadBuktiTransfer = multer({
   limits: { fileSize: env.maxUploadBytes, files: 1 },
   fileFilter: (_req, file, cb) => {
     if (!EKSTENSI[file.mimetype]) {
-      cb(new Error("Bukti transfer harus berupa gambar JPG/PNG/WEBP atau PDF."));
+      cb(ApiError.badRequest("Bukti transfer harus berupa gambar JPG/PNG/WEBP atau PDF."));
       return;
     }
     cb(null, true);

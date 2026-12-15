@@ -12,6 +12,13 @@ export function notFoundHandler(req: Request, res: Response) {
   });
 }
 
+/** Tipe galat dari body-parser (JSON rusak, data terlalu besar). */
+function tipeGalatBody(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const { type } = error as { type?: unknown };
+  return typeof type === "string" ? type : undefined;
+}
+
 /** Semua error dikirim dengan bentuk yang sama: { success, message }. */
 export function errorHandler(
   error: unknown,
@@ -25,6 +32,16 @@ export function errorHandler(
       message: error.message,
       ...(error.details ? { details: error.details } : {}),
     });
+    return;
+  }
+
+  const tipeBody = tipeGalatBody(error);
+  if (tipeBody === "entity.parse.failed") {
+    res.status(400).json({ success: false, message: "Format data JSON tidak valid." });
+    return;
+  }
+  if (tipeBody === "entity.too.large") {
+    res.status(413).json({ success: false, message: "Ukuran data terlalu besar." });
     return;
   }
 
@@ -44,7 +61,7 @@ export function errorHandler(
     const pesan =
       error.code === "LIMIT_FILE_SIZE"
         ? "Ukuran file maksimal 5 MB."
-        : `Upload file gagal: ${error.message}`;
+        : "Unggah bukti transfer gagal. Periksa kembali file yang dikirim.";
     res.status(400).json({ success: false, message: pesan });
     return;
   }
