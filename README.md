@@ -135,11 +135,11 @@ SmartKos-backend/
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/password` |
 | Klaim akun | `POST /api/auth/klaim`, `DELETE /api/auth/klaim`, `GET /api/klaim` (admin), `POST /api/klaim/:userId` (admin) |
 | Kamar | `GET /api/kamar`, `POST /api/kamar` (admin), `PATCH /api/kamar/:id` (admin), `DELETE /api/kamar/:id` (admin) |
-| Penghuni | `GET /api/penghuni`, `POST /api/penghuni` (admin), `PATCH /api/penghuni/:id` (admin), `POST /api/penghuni/:id/checkout` (admin), `DELETE /api/penghuni/:id` (admin) |
+| Penghuni | `GET /api/penghuni`, `POST /api/penghuni` (admin), `PATCH /api/penghuni/:id` (admin), `POST /api/penghuni/:id/checkout` (admin), `POST /api/penghuni/:id/reset-password` (admin), `DELETE /api/penghuni/:id` (admin) |
 | Tagihan | `GET /api/tagihan`, `POST /api/tagihan/generate` (admin), `POST /api/tagihan/:id/bayar` (penghuni, multipart `bukti`), `POST /api/tagihan/:id/verifikasi` (admin) |
 | Transaksi | `GET /api/transaksi` (admin), `POST /api/transaksi` (admin) |
 | Keluhan | `GET /api/keluhan`, `POST /api/keluhan` (penghuni), `PATCH /api/keluhan/:id/status` (admin), `DELETE /api/keluhan/:id` |
-| Dashboard | `GET /api/dashboard/summary` (admin) |
+| Dashboard | `GET /api/dashboard/summary` (admin), `GET /api/dashboard/grafik` (admin) |
 
 Semua endpoint selain register/login memerlukan header
 `Authorization: Bearer <token>`. Kesalahan dikirim sebagai
@@ -148,6 +148,12 @@ Semua endpoint selain register/login memerlukan header
 ## Fitur admin
 
 - **Ringkasan:** kamar terisi, penghuni aktif, laporan terbuka, saldo bersih.
+- **Grafik pemasukan:** grafik batang pemasukan 12 bulan terakhir di dashboard.
+- **Pengingat tagihan:** panel tagihan belum dibayar yang jatuh tempo dalam 3 hari
+  (H-3) atau sudah lewat, dengan badge jumlah di menu Keuangan.
+- **Reset password penghuni:** tombol di Data penghuni membuat password sementara
+  10 karakter; password ditampilkan sekali dengan tombol Salin dan Kirim WhatsApp.
+  Penghuni wajib mengganti password saat login berikutnya.
 - **Manajemen kamar:** tambah/ubah/hapus kamar. Nomor unik; kamar terisi tidak
   bisa dihapus. ID kamar mengikuti nomor (`k-101`); bila nomor diubah, ID ikut
   berubah dan relasi tagihan/keluhan tetap tersambung.
@@ -161,12 +167,15 @@ Semua endpoint selain register/login memerlukan header
 
 ## Fitur penghuni
 
-- **Dashboard:** kamar, status penghuni, tagihan belum dibayar, laporan aktif.
+- **Dashboard:** kamar, status penghuni, tagihan belum dibayar, laporan aktif,
+  pengingat tagihan jatuh tempo H-3 (badge di menu Tagihan Saya).
 - **Tagihan saya:** lihat tagihan dan jatuh tempo, kirim konfirmasi pembayaran
   dengan metode dan bukti transfer (opsional).
 - **Lapor keluhan:** kirim dan lihat laporan untuk kamar sendiri.
 - **Profil saya:** status penautan kamar, ajukan/batalkan penautan, ganti
   password.
+- **Wajib ganti password:** setelah admin mereset password, penghuni harus membuat
+  password baru sebelum membuka menu lain.
 
 ## Melihat database dengan DBeaver (opsional)
 
@@ -190,6 +199,8 @@ riwayat migrasi Prisma tidak tercatat dan `db:deploy` berikutnya bisa gagal.
 ## Catatan
 
 - Password disimpan sebagai hash bcrypt; sesi memakai JWT.
+- Reset password memakai kolom `User.harusGantiPassword`. Setelah menarik perubahan,
+  jalankan `npm run db:deploy` di `SmartKos-backend` untuk menerapkan migrasinya.
 - Bukti transfer disimpan di `SmartKos-backend/uploads` (maks 5 MB, JPG/PNG/WEBP/PDF) dan
   disajikan pada `/uploads/...`. Pada server tanpa penyimpanan permanen, file
   ini perlu dipindahkan ke object storage.
