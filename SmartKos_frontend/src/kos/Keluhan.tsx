@@ -1,4 +1,3 @@
-import { RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
@@ -24,73 +23,95 @@ const Keluhan = () => {
     else notify(hasil.message);
   };
 
+  const bulanTahun = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  const jumlahMenunggu = keluhan.filter((k) => k.status === "Pending").length;
+  const jumlahDiproses = keluhan.filter((k) => k.status === "Proses").length;
+  const jumlahSelesai = keluhan.filter((k) => k.status === "Selesai").length;
+
   return (
     <div className="space-y-6">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">SMARTKOS WORKSPACE</p>
-          <h2 className="text-2xl font-bold text-slate-800">
-            Keluhan Penghuni
-          </h2>
-          <p className="text-sm text-slate-500">
-            Daftar laporan dan perbaikan fasilitas kos.
-          </p>
+          <p className="eyebrow">Layanan · {bulanTahun}</p>
+          <h2>Laporan penghuni</h2>
+          <p>Daftar laporan dan perbaikan fasilitas kos.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <section className="stats-grid cols-3" aria-label="Statistik laporan">
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Menunggu</span>
+          </div>
+          <p className="stat-value">{jumlahMenunggu}</p>
+        </article>
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Diproses</span>
+          </div>
+          <p className="stat-value">{jumlahDiproses}</p>
+        </article>
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Selesai</span>
+          </div>
+          <p className="stat-value">{jumlahSelesai}</p>
+        </article>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {keluhan.length > 0 ? (
           keluhan.map((k) => {
             const kamarTerkait = kamar.find((kmr) => kmr.id === k.kamarId);
 
             return (
-              <article
-                key={k.id}
-                className="page-card pad flex flex-col"
-              >
-                <div className="flex justify-between items-start gap-3 mb-3">
-                  <h3 className="font-semibold text-slate-800">
-                    Kamar {kamarTerkait ? kamarTerkait.nomor : "tidak dikenal"}
-                  </h3>
+              <article key={k.id} className="page-card pad flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="category-tag">
+                    {k.kategori || "Fasilitas"}
+                  </span>
                   <span className={`badge ${statusColor(k.status)}`}>
                     {k.status}
                   </span>
                 </div>
 
-                <span className="category-tag w-fit">
-                  {k.kategori || "Fasilitas"}
-                </span>
-                <p className="text-slate-700 text-sm mt-1 mb-1">
-                  {k.deskripsi}
-                </p>
-                <p className="text-xs text-slate-500 mb-4">
+                <p className="report-desc">{k.deskripsi}</p>
+                <p className="caption">
+                  Kamar {kamarTerkait ? kamarTerkait.nomor : "tidak dikenal"} ·{" "}
                   {formatTanggal(k.tanggal)}
                 </p>
 
-                <div className="flex-1" />
+                <hr className="rule" />
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleStatus(k.id, k.status === "Pending" ? "Proses" : "Selesai")
-                  }
-                  disabled={k.status === "Selesai"}
-                  className="btn-secondary w-full mt-2"
-                >
-                  <RefreshCw size={14} aria-hidden="true" />
-                  {k.status === "Pending"
-                    ? "Mulai proses"
-                    : k.status === "Proses"
-                      ? "Tandai selesai"
-                      : "Sudah selesai"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHapusId(k.id)}
-                  className="btn-danger-soft w-full mt-2"
-                >
-                  <Trash2 size={14} aria-hidden="true" /> Hapus
-                </button>
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleStatus(
+                        k.id,
+                        k.status === "Pending" ? "Proses" : "Selesai",
+                      )
+                    }
+                    disabled={k.status === "Selesai"}
+                    className={`link-action${k.status === "Selesai" ? " is-muted" : ""}`}
+                  >
+                    {k.status === "Pending"
+                      ? "Mulai proses"
+                      : k.status === "Proses"
+                        ? "Tandai selesai"
+                        : "Sudah selesai"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHapusId(k.id)}
+                    className="link-action is-danger"
+                  >
+                    Hapus
+                  </button>
+                </div>
               </article>
             );
           })

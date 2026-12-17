@@ -1,14 +1,7 @@
-import {
-  BadgeCheck,
-  Clock3,
-  DoorOpen,
-  KeyRound,
-  Link2,
-  LogOut,
-  UserRound,
-} from "lucide-react";
+import { BadgeCheck, Clock3, Link2, LogOut } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import BackLink from "../components/BackLink";
 import NomorHpInput from "../components/NomorHpInput";
 import { useToast } from "../components/Toast";
 import { useKos } from "../context/kosContext";
@@ -28,6 +21,7 @@ export default function Profil() {
     tautkanAkun,
     batalkanKlaim,
     gantiPassword,
+    perbaruiEmail,
     logout,
   } = useKos();
   const { notify } = useToast();
@@ -39,17 +33,20 @@ export default function Profil() {
     konfirmasi: "",
   });
   const [pesanPassword, setPesanPassword] = useState<Pesan>(pesanKosong);
+  const [emailAkun, setEmailAkun] = useState(currentUser?.email ?? "");
+  const [pesanEmail, setPesanEmail] = useState<Pesan>(pesanKosong);
 
   if (!currentUser) return null;
 
   // Admin adalah akun tetap; halaman profil hanya untuk penghuni.
   if (currentUser.role === "admin") {
     return (
-      <div className="space-y-6">
+      <div className="u-wrap">
+        <BackLink />
         <div className="page-heading">
           <div>
-            <p className="eyebrow">PENGHUNI WORKSPACE</p>
-            <h2 className="text-2xl font-bold text-slate-800">Profil Saya</h2>
+            <p className="eyebrow">Akun saya</p>
+            <h2>Profil saya</h2>
           </div>
         </div>
         <div className="empty-panel">
@@ -111,6 +108,21 @@ export default function Profil() {
     }
   };
 
+  const handleSimpanEmail = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setPesanEmail(pesanKosong);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAkun.trim())) {
+      setPesanEmail({ type: "error", text: "Format email tidak valid." });
+      return;
+    }
+    const hasil = await perbaruiEmail(emailAkun.trim());
+    setPesanEmail({
+      type: hasil.success ? "success" : "error",
+      text: hasil.message,
+    });
+    if (hasil.success) notify(hasil.message);
+  };
+
   const statusKamar = kamarSaya
     ? { label: "Terhubung", tone: "badge-success", ikon: true }
     : klaimMenunggu
@@ -120,167 +132,189 @@ export default function Profil() {
         : { label: "Belum terhubung", tone: "badge-neutral", ikon: false };
 
   return (
-    <div className="space-y-6">
+    <div className="u-wrap">
+      <BackLink />
       <div className="page-heading">
         <div>
-          <p className="eyebrow">PENGHUNI WORKSPACE</p>
-          <h2 className="text-2xl font-bold text-slate-800">Profil Saya</h2>
-          <p className="text-slate-500 text-sm">
-            Kelola akun, status kamar, dan keamanan akun Anda.
-          </p>
+          <p className="eyebrow">Akun saya</p>
+          <h2>Profil saya</h2>
+          <p>Kelola akun, kamar, dan keamanan.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="page-card pad">
-          <div className="flex items-center gap-4">
-            <span className="avatar avatar-lg uppercase">
-              {currentUser.nama?.slice(0, 1) || "U"}
-            </span>
-            <div className="min-w-0">
-              <h3 className="panel-title truncate">
-                {currentUser.nama || currentUser.username}
-              </h3>
-              <p className="text-sm text-slate-500">@{currentUser.username}</p>
-            </div>
+      <div className="user-cols">
+      <section className="surface-card" aria-label="Akun">
+        <div className="profile-top">
+          <span className="avatar avatar-lg">
+            {currentUser.nama?.slice(0, 1).toUpperCase() || "U"}
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate">
+              {currentUser.nama || currentUser.username}
+            </h3>
+            <p className="caption">@{currentUser.username}</p>
           </div>
-
-          <dl className="mt-6 space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-slate-500">Peran akun</dt>
-              <dd className="font-medium text-slate-800">Penghuni</dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-slate-500">Status kamar</dt>
-              <dd>
-                <span className={`badge ${statusKamar.tone}`}>
-                  {statusKamar.ikon && (
-                    <BadgeCheck size={13} aria-hidden="true" />
-                  )}
-                  {statusKamar.label}
-                </span>
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-slate-500">Tagihan belum lunas</dt>
-              <dd className="font-medium text-slate-800">
-                {belumDibayar} tagihan
-              </dd>
-            </div>
-          </dl>
-
-          <button
-            type="button"
-            onClick={logout}
-            className="btn-secondary mt-6 w-full"
-          >
-            <LogOut size={15} aria-hidden="true" /> Keluar dari akun
-          </button>
-        </section>
-
-        <section className="page-card pad">
-          <h3 className="panel-title">
-            <DoorOpen size={19} aria-hidden="true" /> Kamar Saya
-          </h3>
-
-          {kamarSaya ? (
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="info-box">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Nomor kamar
-                </p>
-                <p className="text-2xl font-semibold text-slate-800 mt-1">
-                  {kamarSaya.nomor}
-                </p>
-                <p className="text-slate-500 mt-1">
-                  {kamarSaya.tipe} · {rupiah(kamarSaya.harga)} / bulan
-                </p>
-              </div>
-              {penghuniSaya && (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-slate-500">Tanggal masuk</span>
-                  <span className="font-medium text-slate-800">
-                    {formatTanggal(penghuniSaya.tanggalMasuk)}
-                  </span>
-                </div>
-              )}
-              <p className="text-xs text-slate-500">
-                Perubahan data kamar hanya dapat dilakukan oleh admin kos.
-              </p>
-            </div>
-          ) : penghuniSaya ? (
-            <div className="notice notice-warning mt-4">
-              Status penghuni Anda sudah tidak aktif (sudah checkout). Hubungi
-              admin kos jika Anda masih menempati kamar.
-            </div>
-          ) : klaimMenunggu ? (
-            <div className="mt-4 space-y-4">
-              <div className="notice notice-warning">
-                <p className="flex items-center gap-2 font-semibold">
-                  <Clock3 size={16} aria-hidden="true" /> Menunggu persetujuan
-                  admin
-                </p>
-                <p className="mt-2">
-                  Permintaan penautan untuk nomor{" "}
-                  <strong>{nomorHpTampil(klaim?.nomorHp ?? "")}</strong> diajukan{" "}
-                  {formatTanggal(klaim?.diajukanPada ?? "")}. Kamar dan tagihan
-                  baru muncul setelah admin menyetujui.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary w-full"
-                onClick={handleBatalkanKlaim}
-              >
-                Batalkan permintaan
-              </button>
-            </div>
-          ) : (
-            <div className="mt-4">
-              {klaim?.status === "Ditolak" && (
-                <div className="notice notice-danger mb-4">
-                  <p className="font-semibold">Permintaan sebelumnya ditolak</p>
-                  <p className="mt-1">
-                    {klaim.catatan ||
-                      "Nomor HP belum cocok dengan data penghuni. Periksa nomornya atau hubungi admin kos."}
-                  </p>
-                </div>
-              )}
-
-              <p className="text-sm text-slate-500">
-                Ajukan nomor HP yang terdaftar pada data penghuni. Admin akan
-                memeriksa dan menyetujui sebelum akun terhubung ke kamar.
-              </p>
-              <form onSubmit={handleTautkan} className="mt-4 space-y-3">
-                <NomorHpInput
-                  id="nomorHp"
-                  label="Nomor HP terdaftar"
-                  required
-                  value={nomorHp}
-                  onChange={setNomorHp}
-                  hint="Pakai nomor yang tercatat pada data penghuni kos."
-                />
-                <button type="submit" className="btn-primary w-full">
-                  <Link2 size={16} aria-hidden="true" /> Ajukan penautan
-                </button>
-              </form>
-            </div>
+        </div>
+        <hr className="rule" />
+        <dl className="profile-rows">
+          <div className="profile-row">
+            <dt>Peran akun</dt>
+            <dd className="profile-value">Penghuni</dd>
+          </div>
+          <div className="profile-row">
+            <dt>Status kamar</dt>
+            <dd>
+              <span className={`badge ${statusKamar.tone}`}>
+                {statusKamar.ikon && (
+                  <BadgeCheck size={13} aria-hidden="true" />
+                )}
+                {statusKamar.label}
+              </span>
+            </dd>
+          </div>
+          <div className="profile-row">
+            <dt>Tagihan belum lunas</dt>
+            <dd className="profile-value">{belumDibayar} tagihan</dd>
+          </div>
+        </dl>
+        <hr className="rule" />
+        <form onSubmit={handleSimpanEmail} className="flex flex-col gap-2">
+          <label htmlFor="emailAkun" className="form-label">
+            Email untuk reset password
+          </label>
+          <div className="email-form">
+            <input
+              id="emailAkun"
+              type="email"
+              autoComplete="email"
+              required
+              className="form-input"
+              placeholder="nama@email.com"
+              value={emailAkun}
+              onChange={(e) => setEmailAkun(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary">
+              Simpan email
+            </button>
+          </div>
+          <p className="form-hint">
+            Password sementara saat lupa password dikirim ke email ini.
+          </p>
+          {pesanEmail.text && (
+            <p
+              role="status"
+              className={`text-xs ${
+                pesanEmail.type === "success"
+                  ? "text-success"
+                  : "text-danger"
+              }`}
+            >
+              {pesanEmail.text}
+            </p>
           )}
-        </section>
+        </form>
+        <button
+          type="button"
+          onClick={logout}
+          className="btn-secondary w-full"
+        >
+          <LogOut size={15} aria-hidden="true" /> Keluar dari akun
+        </button>
+      </section>
+
+      <section className="surface-card" aria-label="Kamar saya">
+        <h3 className="card-title">Kamar saya</h3>
+
+        {kamarSaya ? (
+          <>
+            <div>
+              <p className="room-number">Kamar {kamarSaya.nomor}</p>
+              <p className="caption">
+                {kamarSaya.tipe} · {rupiah(kamarSaya.harga)} / bulan
+              </p>
+            </div>
+            {penghuniSaya && (
+              <>
+                <hr className="rule" />
+                <div className="profile-row">
+                  <span>Tanggal masuk</span>
+                  <strong>{formatTanggal(penghuniSaya.tanggalMasuk)}</strong>
+                </div>
+              </>
+            )}
+            <p className="caption">
+              Perubahan data kamar hanya dapat dilakukan oleh admin kos.
+            </p>
+          </>
+        ) : penghuniSaya ? (
+          <div className="notice notice-warning">
+            Status penghuni Anda sudah tidak aktif (sudah checkout). Hubungi
+            admin kos jika Anda masih menempati kamar.
+          </div>
+        ) : klaimMenunggu ? (
+          <>
+            <div className="notice notice-warning">
+              <p className="flex items-center gap-2 font-semibold">
+                <Clock3 size={16} aria-hidden="true" /> Menunggu persetujuan
+                admin
+              </p>
+              <p className="mt-2">
+                Permintaan penautan untuk nomor{" "}
+                <strong>{nomorHpTampil(klaim?.nomorHp ?? "")}</strong> diajukan{" "}
+                {formatTanggal(klaim?.diajukanPada ?? "")}. Kamar dan tagihan
+                baru muncul setelah admin menyetujui.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={handleBatalkanKlaim}
+            >
+              Batalkan permintaan
+            </button>
+          </>
+        ) : (
+          <>
+            {klaim?.status === "Ditolak" && (
+              <div className="notice notice-danger">
+                <p className="font-semibold">Permintaan sebelumnya ditolak</p>
+                <p className="mt-1">
+                  {klaim.catatan ||
+                    "Nomor HP belum cocok dengan data penghuni. Periksa nomornya atau hubungi admin kos."}
+                </p>
+              </div>
+            )}
+            <p className="caption">
+              Ajukan nomor HP yang terdaftar pada data penghuni. Admin akan
+              memeriksa dan menyetujui sebelum akun terhubung ke kamar.
+            </p>
+            <form onSubmit={handleTautkan} className="flex flex-col gap-4">
+              <NomorHpInput
+                id="nomorHp"
+                label="Nomor HP terdaftar"
+                required
+                value={nomorHp}
+                onChange={setNomorHp}
+                hint="Pakai nomor yang tercatat pada data penghuni kos."
+              />
+              <button type="submit" className="btn-primary w-full">
+                <Link2 size={16} aria-hidden="true" /> Ajukan penautan
+              </button>
+            </form>
+          </>
+        )}
+      </section>
       </div>
 
-      <section className="page-card pad">
-        <h3 className="panel-title">
-          <KeyRound size={19} aria-hidden="true" /> Ganti Password
-        </h3>
-        <p className="text-sm text-slate-500 mt-1">
-          Gunakan minimal 6 karakter dan jangan bagikan password ke orang lain.
-        </p>
+      <section className="surface-card" aria-label="Ganti password">
+        <div>
+          <h3 className="card-title">Ganti password</h3>
+          <p className="caption mt-1">
+            Minimal 6 karakter. Jangan bagikan password ke orang lain.
+          </p>
+        </div>
 
-        <form
-          onSubmit={handleGantiPassword}
-          className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4"
-        >
+        <form onSubmit={handleGantiPassword} className="password-grid">
           <div>
             <label htmlFor="passwordLama" className="form-label">
               Password lama
@@ -291,6 +325,7 @@ export default function Profil() {
               autoComplete="current-password"
               required
               className="form-input"
+              placeholder="Password saat ini"
               value={password.lama}
               onChange={(e) =>
                 setPassword({ ...password, lama: e.target.value })
@@ -308,6 +343,7 @@ export default function Profil() {
               required
               minLength={6}
               className="form-input"
+              placeholder="Minimal 6 karakter"
               value={password.baru}
               onChange={(e) =>
                 setPassword({ ...password, baru: e.target.value })
@@ -325,6 +361,7 @@ export default function Profil() {
               required
               minLength={6}
               className="form-input"
+              placeholder="Ulangi password"
               value={password.konfirmasi}
               onChange={(e) =>
                 setPassword({ ...password, konfirmasi: e.target.value })
@@ -332,23 +369,24 @@ export default function Profil() {
             />
           </div>
 
-          <div className="md:col-span-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <button type="submit" className="btn-primary">
-              <UserRound size={16} aria-hidden="true" /> Simpan Password
-            </button>
-            {pesanPassword.text && (
-              <p
-                role="status"
-                className={`text-xs ${
-                  pesanPassword.type === "success"
-                    ? "text-success"
-                    : "text-danger"
-                }`}
-              >
-                {pesanPassword.text}
-              </p>
-            )}
-          </div>
+          <button
+            type="submit"
+            className="btn-primary w-full"
+          >
+            Simpan password
+          </button>
+          {pesanPassword.text && (
+            <p
+              role="status"
+              className={`text-xs ${
+                pesanPassword.type === "success"
+                  ? "text-success"
+                  : "text-danger"
+              }`}
+            >
+              {pesanPassword.text}
+            </p>
+          )}
         </form>
       </section>
     </div>

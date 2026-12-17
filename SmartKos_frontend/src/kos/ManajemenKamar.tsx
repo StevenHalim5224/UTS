@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
@@ -88,28 +88,63 @@ const ManajemenKamar = () => {
       : [...TIPE_KAMAR, formData.tipe]
     : TIPE_KAMAR;
 
+  const bulanTahun = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  const terisi = kamar.filter((k) => k.status === "Terisi").length;
+  const kosong = kamar.filter((k) => k.status === "Kosong").length;
+
   return (
     <div className="space-y-6">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">SMARTKOS WORKSPACE</p>
-          <h2 className="text-xl font-bold text-slate-800">Manajemen Kamar</h2>
-          <p className="text-sm text-slate-500">
-            Kelola daftar kamar, tipe, dan harga sewa.
-          </p>
+          <p className="eyebrow">Manajemen · {bulanTahun}</p>
+          <h2>Manajemen kamar</h2>
+          <p>Atur nomor, tipe, dan harga sewa kamar.</p>
         </div>
         <button type="button" className="btn-primary" onClick={bukaTambah}>
-          <Plus size={17} aria-hidden="true" /> Tambah Kamar
+          <Plus size={17} aria-hidden="true" /> Tambah kamar
         </button>
       </div>
 
+      <section className="stats-grid cols-3" aria-label="Statistik kamar">
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Kamar terisi</span>
+          </div>
+          <p className="stat-value">{terisi}</p>
+        </article>
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Kamar kosong</span>
+          </div>
+          <p className="stat-value">{kosong}</p>
+        </article>
+        <article className="stat-card">
+          <div className="stat-top">
+            <span>Total kamar</span>
+          </div>
+          <p className="stat-value">{kamar.length}</p>
+        </article>
+      </section>
+
       <div className="data-card">
+        <div className="panel-toolbar">
+          <div>
+            <h3>Daftar kamar</h3>
+            <p>
+              {kamar.length} kamar · {terisi} terisi
+            </p>
+          </div>
+          <span className="caption">Nomor kamar harus unik.</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr>
                 <th scope="col">Nomor</th>
-                <th scope="col">Tipe Kamar</th>
+                <th scope="col">Tipe kamar</th>
                 <th scope="col">Harga (Rp)</th>
                 <th scope="col">Status</th>
                 <th scope="col" className="text-right">
@@ -121,9 +156,9 @@ const ManajemenKamar = () => {
               {kamar.length > 0 ? (
                 kamar.map((k) => (
                   <tr key={k.id}>
-                    <td className="font-bold text-slate-700">{k.nomor}</td>
-                    <td className="text-slate-600">{k.tipe}</td>
-                    <td className="font-medium text-slate-600">
+                    <td className="font-semibold text-slate-800">{k.nomor}</td>
+                    <td className="text-slate-500">{k.tipe}</td>
+                    <td className="font-medium text-slate-700">
                       {rupiah(k.harga)}
                     </td>
                     <td>
@@ -131,27 +166,27 @@ const ManajemenKamar = () => {
                         className={`badge ${
                           k.status === "Kosong"
                             ? "badge-success"
-                            : "badge-danger"
+                            : "badge-neutral"
                         }`}
                       >
                         {k.status}
                       </span>
                     </td>
                     <td>
-                      <div className="flex flex-wrap justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-3">
                         <button
                           type="button"
-                          className="btn-secondary btn-sm"
+                          className="link-action"
                           onClick={() => bukaEdit(k)}
                         >
-                          <Pencil size={14} aria-hidden="true" /> Edit
+                          Edit
                         </button>
                         <button
                           type="button"
-                          className="btn-danger-soft btn-sm"
+                          className="link-action is-danger"
                           onClick={() => mintaHapus(k)}
                         >
-                          <Trash2 size={14} aria-hidden="true" /> Hapus
+                          Hapus
                         </button>
                       </div>
                     </td>
@@ -171,7 +206,7 @@ const ManajemenKamar = () => {
 
       {mode && (
         <Modal
-          title={mode === "tambah" ? "Tambah Kamar Baru" : "Edit Data Kamar"}
+          title={mode === "tambah" ? "Tambah kamar baru" : "Edit data kamar"}
           onClose={tutupForm}
         >
           <form onSubmit={handleSimpan} className="modal-body space-y-4">

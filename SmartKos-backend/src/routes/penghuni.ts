@@ -1,13 +1,11 @@
-import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { ApiError } from "../lib/api-error.js";
 import { parseDateOnly, todayDate, toDateOnly } from "../lib/dates.js";
 import { asyncHandler, param } from "../lib/http.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
-import { buatPasswordSementara, SALT_ROUNDS } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 import { penghuniToApi } from "../lib/serialize.js";
-import { penghuniSchema } from "../lib/validation.js";
+import { emailSchema, penghuniSchema } from "../lib/validation.js";
 import { authenticate, authUserId, requireAdmin } from "../middleware/auth.js";
 
 export const penghuniRouter = Router();
@@ -27,7 +25,7 @@ penghuniRouter.get(
     const daftar = await prisma.penghuni.findMany({
       where,
       orderBy: { tanggalMasuk: "desc" },
-      include: { user: { select: { id: true } } },
+      include: { user: { select: { id: true, email: true } } },
     });
 
     res.json({ success: true, data: daftar.map(penghuniToApi) });
@@ -187,38 +185,38 @@ penghuniRouter.post(
   }),
 );
 
-/** Admin mereset password akun penghuni menjadi password sementara sekali pakai. */
-penghuniRouter.post(
-  "/:id/reset-password",
+/** Admin mengatur email akun penghuni (untuk reset password mandiri). */
+penghuniRouter.patch(
+  "/:id/email-akun",
   requireAdmin,
   asyncHandler(async (req, res) => {
+    const input = emailSchema.parse(req.body);
     const target = await prisma.penghuni.findUnique({
       where: { id: param(req, "id") },
-      include: { user: { select: { id: true, role: true } } },
+      include: { user: { select: { id: true } } },
     });
     if (!target) throw ApiError.notFound("Data penghuni tidak ditemukan.");
     if (!target.user) {
-      throw ApiError.conflict("Penghuni ini belum punya akun untuk direset.");
-    }
-    if (target.user.role === "ADMIN") {
-      throw ApiError.forbidden(
-        "Password akun administrator bersifat tetap dan tidak dapat diubah.",
-      );
+      throw ApiError.conflict("Penghuni ini belum punya akun.");
     }
 
-    const passwordSementara = buatPasswordSementara(10);
+    const bentrok = await prisma.user.findFirst({
+      where: {
+        email: { equals: input.email, mode: "insensitive" },
+        id: { not: target.user.id },
+      },
+      select: { id: true },
+    });
+    if (bentrok) throw ApiError.conflict("Email sudah dipakai akun lain.");
+
     await prisma.user.update({
       where: { id: target.user.id },
-      data: {
-        password: await bcrypt.hash(passwordSementara, SALT_ROUNDS),
-        harusGantiPassword: true,
-      },
+      data: { email: input.email },
     });
 
     res.json({
       success: true,
-      message: `Password ${target.nama} berhasil direset. Berikan password sementara ke penghuni.`,
-      passwordSementara,
+      message: `Email akun ${target.nama} berhasil disimpan.`,
     });
   }),
 );

@@ -1,4 +1,4 @@
-import { KeyRound, LogOut } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useToast } from "../components/Toast";
 import { useKos } from "../context/kosContext";
@@ -42,23 +42,32 @@ export default function WajibGantiPassword() {
   return (
     <div className="wajib-ganti">
       <div className="wajib-ganti-card">
-        <span className="auth-mark">
-          <KeyRound size={26} aria-hidden="true" />
-        </span>
-        <h1>Buat password baru</h1>
-        <p className="mt-2 text-sm text-slate-500">
+        <div className="brand brand-sm">
+          <span className="brand-icon">
+            <Building2 size={18} aria-hidden="true" />
+          </span>
+          <span>
+            smartkos<span className="brand-dot">.</span>
+          </span>
+        </div>
+
+        <div>
+          <p className="eyebrow">Akses dipulihkan</p>
+          <h1>Buat password baru</h1>
+        </div>
+        <p>
           Halo {currentUser?.nama}. Password Anda baru direset admin. Masukkan
           password sementara dari admin, lalu buat password baru sebelum membuka
           menu lain.
         </p>
 
         {galat && (
-          <div role="alert" className="notice notice-danger mt-4">
+          <div role="alert" className="notice notice-danger">
             {galat}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
             <label htmlFor="password-sementara" className="form-label">
               Password sementara dari admin
@@ -69,6 +78,7 @@ export default function WajibGantiPassword() {
               required
               autoComplete="current-password"
               className="form-input"
+              placeholder="Masukkan password sementara"
               value={lama}
               onChange={(e) => setLama(e.target.value)}
             />
@@ -84,12 +94,10 @@ export default function WajibGantiPassword() {
               minLength={6}
               autoComplete="new-password"
               className="form-input"
+              placeholder="Minimal 6 karakter"
               value={baru}
               onChange={(e) => setBaru(e.target.value)}
             />
-            <p className="form-hint">
-              Minimal 6 karakter dan berbeda dari password sementara.
-            </p>
           </div>
           <div>
             <label htmlFor="password-konfirmasi" className="form-label">
@@ -101,6 +109,7 @@ export default function WajibGantiPassword() {
               required
               autoComplete="new-password"
               className="form-input"
+              placeholder="Ulangi password baru"
               value={konfirmasi}
               onChange={(e) => setKonfirmasi(e.target.value)}
             />
@@ -112,15 +121,14 @@ export default function WajibGantiPassword() {
           >
             {proses ? "Menyimpan..." : "Simpan password baru"}
           </button>
+          <p className="form-hint">
+            Minimal 6 karakter dan berbeda dari password sementara.
+          </p>
         </form>
 
-        <button
-          type="button"
-          className="logout-button mt-4 w-full"
-          onClick={logout}
-        >
-          <LogOut size={16} aria-hidden="true" />
-          <span>Logout</span>
+        <hr className="rule" />
+        <button type="button" className="text-button" onClick={logout}>
+          Keluar dari akun
         </button>
       </div>
     </div>

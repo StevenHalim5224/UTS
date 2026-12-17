@@ -1,6 +1,7 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import BackLink from "../components/BackLink";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
 import { useToast } from "../components/Toast";
@@ -17,7 +18,9 @@ const KeluhanPenghuni = () => {
     deskripsi: "",
   });
 
-  const keluhanSaya = keluhan.filter((k) => k.kamarId === penghuniSaya?.kamarId);
+  const keluhanSaya = keluhan
+    .filter((k) => k.kamarId === penghuniSaya?.kamarId)
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
   const handleSimpan = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -48,11 +51,12 @@ const KeluhanPenghuni = () => {
 
   if (currentUser?.role === "admin") {
     return (
-      <div className="space-y-6">
+      <div className="u-wrap">
+        <BackLink />
         <div className="page-heading">
           <div>
-            <p className="eyebrow">PENGHUNI WORKSPACE</p>
-            <h2 className="text-2xl font-bold text-slate-800">Keluhan Saya</h2>
+            <p className="eyebrow">Laporan saya</p>
+            <h2>Lapor keluhan</h2>
           </div>
         </div>
         <div className="empty-panel">
@@ -61,7 +65,7 @@ const KeluhanPenghuni = () => {
             Kelola laporan semua penghuni melalui menu Laporan Penghuni.
           </p>
           <Link to="/keluhan" className="primary-link">
-            Buka Laporan Penghuni
+            Buka laporan penghuni
           </Link>
         </div>
       </div>
@@ -70,83 +74,106 @@ const KeluhanPenghuni = () => {
 
   if (!penghuniSaya) {
     return (
-      <div className="empty-panel">
-        <h3>Belum Mendapat Kamar</h3>
-        <p>Anda belum terhubung ke kamar manapun. Silakan hubungi admin kos.</p>
+      <div className="u-wrap">
+        <BackLink />
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">Laporan saya</p>
+            <h2>Lapor keluhan</h2>
+          </div>
+        </div>
+        <div className="empty-panel">
+          <h3>Belum mendapat kamar</h3>
+          <p>
+            Anda belum terhubung ke kamar manapun. Silakan hubungi admin kos.
+          </p>
+        </div>
       </div>
     );
   }
 
   if (!penghuniSaya.statusAktif) {
     return (
-      <div className="empty-panel">
-        <h3>Status Sudah Keluar</h3>
-        <p>Data penghuni Anda sudah tidak aktif. Hubungi admin kos jika masih menempati kamar.</p>
+      <div className="u-wrap">
+        <BackLink />
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">Laporan saya</p>
+            <h2>Lapor keluhan</h2>
+          </div>
+        </div>
+        <div className="empty-panel">
+          <h3>Status sudah keluar</h3>
+          <p>
+            Data penghuni Anda sudah tidak aktif. Hubungi admin kos jika masih
+            menempati kamar.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="page-heading flex justify-between items-center">
+    <div className="u-wrap">
+      <BackLink />
+      <div className="page-heading">
         <div>
-          <p className="eyebrow">PENGHUNI WORKSPACE</p>
-          <h2 className="text-2xl font-bold text-slate-800">Keluhan Saya</h2>
-          <p className="text-slate-500 text-sm">
-            Laporkan kendala fasilitas di Kamar {kamarSaya ? kamarSaya.nomor : ""} Anda.
+          <p className="eyebrow">Laporan saya</p>
+          <h2>Lapor keluhan</h2>
+          <p>
+            Kamar {kamarSaya ? kamarSaya.nomor : "-"} · {currentUser?.nama}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowModal(true)}
-          className="btn-primary"
-        >
-          <Plus size={17} aria-hidden="true" /> Buat Laporan
-        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <button
+        type="button"
+        onClick={() => setShowModal(true)}
+        className="btn-primary w-full"
+      >
+        <Plus size={17} aria-hidden="true" /> Buat laporan
+      </button>
+
+      <div className="report-grid">
         {keluhanSaya.length > 0 ? (
           keluhanSaya.map((k) => (
-            <div key={k.id} className="page-card pad flex flex-col justify-between">
-              <div>
-                <div className="flex justify-between items-start gap-3 mb-3">
-                  <span className="category-tag">
-                    {k.kategori || "Fasilitas"}
-                  </span>
-                  <span className={`badge ${statusColor(k.status)}`}>
-                    {k.status}
-                  </span>
-                </div>
-                <p className="text-slate-600 text-sm mb-2 font-medium">{k.deskripsi}</p>
-                <p className="text-xs text-slate-500 mb-4">
-                  {formatTanggal(k.tanggal)}
-                </p>
+            <article key={k.id} className="report-card">
+              <div className="list-row-top">
+                <span className="category-tag">
+                  {k.kategori || "Fasilitas"}
+                </span>
+                <span className={`badge ${statusColor(k.status)}`}>
+                  {k.status}
+                </span>
               </div>
-
-              <div className="flex justify-end pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setHapusId(k.id)}
-                  className="btn-danger-soft btn-sm"
-                >
-                  <Trash2 size={14} aria-hidden="true" /> Batalkan laporan
-                </button>
+              <p className="report-desc">{k.deskripsi}</p>
+              <div className="list-row-top">
+                <span className="caption">{formatTanggal(k.tanggal)}</span>
+                {k.status !== "Selesai" && (
+                  <button
+                    type="button"
+                    onClick={() => setHapusId(k.id)}
+                    className="link-action is-danger"
+                  >
+                    Batalkan laporan
+                  </button>
+                )}
               </div>
-            </div>
+            </article>
           ))
         ) : (
-          <div className="empty-panel col-span-full">
-            <p>Belum ada riwayat keluhan untuk kamar Anda.</p>
+          <div className="empty-panel">
+            <h3>Belum ada laporan</h3>
+            <p>
+              Laporkan kendala listrik, air, atau fasilitas kamar lewat tombol
+              Buat laporan.
+            </p>
           </div>
         )}
       </div>
 
       {showModal && (
-        <Modal
-          title="Buat Laporan Keluhan Baru"
-          onClose={() => setShowModal(false)}
-        >
+        <Modal title="Buat laporan" onClose={() => setShowModal(false)}>
           <form onSubmit={handleSimpan} className="modal-body space-y-4">
             <div>
               <label htmlFor="keluhan-kategori" className="form-label">
@@ -178,8 +205,11 @@ const KeluhanPenghuni = () => {
                 className="form-input resize-y"
                 value={formData.deskripsi}
                 onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
-                placeholder="Contoh: Lampu kamar mandi mati"
+                placeholder="Contoh: Lampu kamar mandi mati sejak kemarin."
               />
+              <p className="form-hint">
+                Tulis kendala sedetail mungkin agar admin mudah menindaklanjuti.
+              </p>
             </div>
 
             <div className="modal-actions">
@@ -190,11 +220,8 @@ const KeluhanPenghuni = () => {
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="btn-primary"
-              >
-                Kirim Laporan
+              <button type="submit" className="btn-primary">
+                Kirim laporan
               </button>
             </div>
           </form>

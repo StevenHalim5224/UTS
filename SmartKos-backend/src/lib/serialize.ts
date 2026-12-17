@@ -80,6 +80,7 @@ export interface UserApi {
   id: string;
   nama: string;
   username: string;
+  email?: string;
   role: RoleApi;
   harusGantiPassword: boolean;
   penghuniId?: string;
@@ -108,6 +109,7 @@ export function userToApi(user: UserRecord & { klaim?: KlaimRingkas | null }): U
     id: user.id,
     nama: user.nama,
     username: user.username,
+    ...(user.email ? { email: user.email } : {}),
     role: roleToApi[user.role],
     harusGantiPassword: user.harusGantiPassword,
     ...(user.penghuniId ? { penghuniId: user.penghuniId } : {}),
@@ -125,11 +127,14 @@ export function kamarToApi(kamar: KamarRecord) {
   };
 }
 
-export function penghuniToApi(penghuni: PenghuniRecord & { user?: { id: string } | null }) {
+export function penghuniToApi(
+  penghuni: PenghuniRecord & { user?: { id: string; email?: string | null } | null },
+) {
   return {
     id: penghuni.id,
     nama: penghuni.nama,
     username: penghuni.username ?? undefined,
+    emailAkun: penghuni.user?.email ?? undefined,
     nomorHp: penghuni.nomorHp,
     tanggalMasuk: toDateOnly(penghuni.tanggalMasuk) ?? "",
     tanggalKeluar: toDateOnly(penghuni.tanggalKeluar),

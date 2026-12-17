@@ -64,7 +64,7 @@ function ProtectedLayout() {
         <header className="topbar">
           <span>
             <span className="status-dot" />
-            {isAdmin ? "Admin portal" : "Portal penghuni"}
+            {isAdmin ? "Ruang pengelola" : "Portal penghuni"}
           </span>
           <span className="topbar-date">
             <CalendarDays size={15} aria-hidden="true" />

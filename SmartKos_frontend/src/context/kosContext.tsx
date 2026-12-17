@@ -50,12 +50,6 @@ export interface PermintaanKlaim {
   sudahDipakai: boolean;
 }
 
-export interface HasilResetPassword {
-  success: boolean;
-  message: string;
-  passwordSementara?: string;
-}
-
 interface HasilBuatTagihan {
   dibuat: number;
   dilewati: number;
@@ -91,9 +85,12 @@ interface KosContextType {
   register: (
     nama: string,
     username: string,
+    email: string,
     password: string,
     nomorHp?: string,
   ) => Promise<HasilAksi>;
+  lupaPassword: (identifier: string) => Promise<HasilAksi>;
+  perbaruiEmail: (email: string) => Promise<HasilAksi>;
   tautkanAkun: (nomorHp: string) => Promise<HasilAksi>;
   batalkanKlaim: () => Promise<HasilAksi>;
   setujuiKlaim: (
@@ -102,7 +99,7 @@ interface KosContextType {
     catatan?: string,
   ) => Promise<HasilAksi>;
   gantiPassword: (lama: string, baru: string) => Promise<HasilAksi>;
-  resetPasswordPenghuni: (penghuniId: string) => Promise<HasilResetPassword>;
+  aturEmailPenghuni: (penghuniId: string, email: string) => Promise<HasilAksi>;
 
   tambahPenghuni: (penghuniBaru: InputPenghuni) => Promise<HasilAksi>;
   editPenghuni: (id: string, dataBaru: InputPenghuni) => Promise<HasilAksi>;
@@ -266,15 +263,54 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
     async (
       nama: string,
       username: string,
+      email: string,
       password: string,
       nomorHp?: string,
     ): Promise<HasilAksi> => {
       try {
         const hasil = await apiRequest<{ message: string }>("/auth/register", {
           method: "POST",
-          body: { nama, username, password, nomorHp: nomorHp?.trim() || undefined },
+          body: {
+            nama,
+            username,
+            email,
+            password,
+            nomorHp: nomorHp?.trim() || undefined,
+          },
           token: null,
         });
+        return { success: true, message: hasil.message };
+      } catch (error) {
+        return { success: false, message: pesanError(error) };
+      }
+    },
+    [],
+  );
+
+  const lupaPassword = useCallback(
+    async (identifier: string): Promise<HasilAksi> => {
+      try {
+        const hasil = await apiRequest<{ message: string }>("/auth/lupa-password", {
+          method: "POST",
+          body: { identifier },
+          token: null,
+        });
+        return { success: true, message: hasil.message };
+      } catch (error) {
+        return { success: false, message: pesanError(error) };
+      }
+    },
+    [],
+  );
+
+  const perbaruiEmail = useCallback(
+    async (email: string): Promise<HasilAksi> => {
+      try {
+        const hasil = await apiRequest<{ message: string; user: User }>(
+          "/auth/email",
+          { method: "PATCH", body: { email } },
+        );
+        setCurrentUser(hasil.user);
         return { success: true, message: hasil.message };
       } catch (error) {
         return { success: false, message: pesanError(error) };
@@ -340,31 +376,31 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
         });
         const me = await apiRequest<{ user: User }>("/auth/me");
         setCurrentUser(me.user);
+        // Muat ulang data setelah wajib-ganti-password selesai; sebelumnya
+        // endpoint data ditolak backend selama password sementara belum diganti.
+        await muatData(me.user);
         return { success: true, message: hasil.message };
       } catch (error) {
         return { success: false, message: pesanError(error) };
       }
     },
-    [],
+    [muatData],
   );
 
-  const resetPasswordPenghuni = useCallback(
-    async (penghuniId: string): Promise<HasilResetPassword> => {
+  const aturEmailPenghuni = useCallback(
+    async (penghuniId: string, email: string): Promise<HasilAksi> => {
       try {
-        const hasil = await apiRequest<{ message: string; passwordSementara: string }>(
-          `/penghuni/${penghuniId}/reset-password`,
-          { method: "POST" },
+        const hasil = await apiRequest<{ message: string }>(
+          `/penghuni/${penghuniId}/email-akun`,
+          { method: "PATCH", body: { email } },
         );
-        return {
-          success: true,
-          message: hasil.message,
-          passwordSementara: hasil.passwordSementara,
-        };
+        await muatData(currentUser);
+        return { success: true, message: hasil.message };
       } catch (error) {
         return { success: false, message: pesanError(error) };
       }
     },
-    [],
+    [muatData, currentUser],
   );
 
   const tambahPenghuni = useCallback(
@@ -640,11 +676,13 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       register,
       login,
       logout,
+      lupaPassword,
+      perbaruiEmail,
       tautkanAkun,
       batalkanKlaim,
       setujuiKlaim,
       gantiPassword,
-      resetPasswordPenghuni,
+      aturEmailPenghuni,
       tambahPenghuni,
       editPenghuni,
       keluarPenghuni,
@@ -677,11 +715,13 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       register,
       login,
       logout,
+      lupaPassword,
+      perbaruiEmail,
       tautkanAkun,
       batalkanKlaim,
       setujuiKlaim,
       gantiPassword,
-      resetPasswordPenghuni,
+      aturEmailPenghuni,
       tambahPenghuni,
       editPenghuni,
       keluarPenghuni,

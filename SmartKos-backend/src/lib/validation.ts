@@ -21,14 +21,29 @@ const tanggalIso = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.");
 
+const email = z
+  .string({ message: "Email wajib diisi." })
+  .trim()
+  .min(1, "Email wajib diisi.")
+  .max(160, "Email maksimal 160 karakter.")
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Format email tidak valid.")
+  .transform((value) => value.toLowerCase());
+
 export const registerSchema = z.object({
   nama: teks("Nama", 2, 120),
   username: teks("Username", 3, 50),
+  email,
   password: z
     .string({ message: "Password wajib diisi." })
     .min(6, "Password minimal 6 karakter."),
   nomorHp: nomorHp.optional(),
 });
+
+export const lupaPasswordSchema = z.object({
+  identifier: teks("Username atau email", 3, 160),
+});
+
+export const emailSchema = z.object({ email });
 
 export const loginSchema = z.object({
   username: teks("Username"),

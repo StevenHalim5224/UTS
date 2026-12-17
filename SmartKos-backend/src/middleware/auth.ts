@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import type { Role } from "@prisma/client";
 import { env } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
+import { prisma } from "../lib/prisma.js";
 
 export interface AuthUser {
   id: string;
@@ -23,7 +24,14 @@ interface TokenPayload extends jwt.JwtPayload {
   role: Role;
 }
 
-/** Wajib header "Authorization: Bearer <token>". */
+/** Jalur yang tetap boleh diakses selama penghuni wajib mengganti password. */
+const JALUR_WAJIB_GANTI = ["/api/auth/password", "/api/auth/me", "/api/auth/logout"];
+
+/**
+ * Wajib header "Authorization: Bearer <token>".
+ * Data user diambil ulang dari database supaya reset password dan perubahan
+ * status wajib-ganti-password langsung berlaku, termasuk untuk sesi lama.
+ */
 export const authenticate: RequestHandler = (req: Request, _res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {
@@ -32,17 +40,46 @@ export const authenticate: RequestHandler = (req: Request, _res: Response, next:
   }
 
   const token = header.slice("Bearer ".length).trim();
+  let payload: TokenPayload;
   try {
-    const payload = jwt.verify(token, env.jwtSecret) as TokenPayload;
-    if (!payload.sub || !payload.role) {
-      next(ApiError.unauthorized());
-      return;
-    }
-    req.authUser = { id: payload.sub, role: payload.role };
-    next();
+    payload = jwt.verify(token, env.jwtSecret) as TokenPayload;
   } catch {
     next(ApiError.unauthorized("Token login sudah kedaluwarsa. Silakan login ulang."));
+    return;
   }
+
+  if (!payload.sub || !payload.role) {
+    next(ApiError.unauthorized());
+    return;
+  }
+
+  void prisma.user
+    .findUnique({
+      where: { id: payload.sub },
+      select: { id: true, role: true, harusGantiPassword: true },
+    })
+    .then((user) => {
+      if (!user) {
+        next(ApiError.unauthorized("Akun tidak ditemukan. Silakan login ulang."));
+        return;
+      }
+      req.authUser = { id: user.id, role: user.role };
+
+      const jalur = req.originalUrl.split("?")[0];
+      if (
+        user.harusGantiPassword &&
+        !JALUR_WAJIB_GANTI.some((boleh) => jalur.startsWith(boleh))
+      ) {
+        next(
+          ApiError.forbidden(
+            "Anda wajib mengganti password sementara terlebih dahulu.",
+          ),
+        );
+        return;
+      }
+      next();
+    })
+    .catch(next);
 };
 
 export const requireAdmin: RequestHandler = (req, _res, next) => {

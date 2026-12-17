@@ -6,7 +6,6 @@ import {
   Wallet,
   MessageSquare,
   LogOut,
-  ArrowUpRight,
   Receipt,
   UserRound,
 } from "lucide-react";
@@ -23,10 +22,10 @@ const adminMenus = [
 ] as const;
 
 const penghuniMenus = [
-  ["/dashboard", "Dashboard Saya", LayoutDashboard],
-  ["/tagihan-saya", "Tagihan Saya", Receipt],
-  ["/keluhan-saya", "Lapor Keluhan", MessageSquare],
-  ["/profil", "Profil Saya", UserRound],
+  ["/dashboard", "Ringkasan", LayoutDashboard],
+  ["/tagihan-saya", "Tagihan saya", Receipt],
+  ["/keluhan-saya", "Lapor keluhan", MessageSquare],
+  ["/profil", "Profil saya", UserRound],
 ] as const;
 
 export default function Sidebar() {
@@ -44,13 +43,13 @@ export default function Sidebar() {
         aria-label="SmartKos: Ringkasan"
       >
         <span className="brand-icon">
-          <Building2 size={22} aria-hidden="true" />
+          <Building2 size={20} aria-hidden="true" />
         </span>
         <span>
           smartkos<span className="brand-dot">.</span>
         </span>
       </NavLink>
-      <p className="nav-label">{isAdmin ? "MANAGEMENT WORKSPACE" : "PENGHUNI WORKSPACE"}</p>
+      <p className="nav-label">{isAdmin ? "Ruang kerja" : "Ruang penghuni"}</p>
       <nav aria-label="Menu dashboard" className="sidebar-nav">
         {displayMenus.map(([path, label, Icon]) => (
           <NavLink
@@ -71,23 +70,18 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
-      {isAdmin && (
-        <NavLink to="/kamar" className="sidebar-shortcut">
-          Kelola Ketersediaan Kamar <ArrowUpRight size={16} aria-hidden="true"/>
-        </NavLink>
-      )}
       <div className="sidebar-account">
         <span className="avatar">
-          {currentUser?.username?.slice(0, 1).toUpperCase() || "U "}
+          {currentUser?.username?.slice(0, 1).toUpperCase() || "U"}
         </span>
         <div>
           <strong>{currentUser?.nama || currentUser?.username}</strong>
-          <small>{isAdmin ? "Administrator" : "Penghuni"}</small>
+          <small>{isAdmin ? "Pengelola" : "Penghuni"}</small>
         </div>
       </div>
       <button type="button" onClick={logout} className="logout-button">
-        <LogOut size={16} aria-hidden="true" />
-        <span>Logout</span>
+        <LogOut size={15} aria-hidden="true" />
+        <span>Keluar</span>
       </button>
     </aside>
   );

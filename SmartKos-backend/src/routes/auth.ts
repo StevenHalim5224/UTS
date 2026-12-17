@@ -7,14 +7,17 @@ import { ApiError } from "../lib/api-error.js";
 import { todayDate } from "../lib/dates.js";
 import { asyncHandler } from "../lib/http.js";
 import { catatGagalLogin, hapusRiwayatLogin, sisaBlokirLogin } from "../lib/login-limit.js";
+import { emailTerkonfigurasi, kirimEmailResetPassword } from "../lib/mailer.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
-import { SALT_ROUNDS } from "../lib/password.js";
+import { buatPasswordSementara, SALT_ROUNDS } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 import { userToApi } from "../lib/serialize.js";
 import {
   changePasswordSchema,
+  emailSchema,
   klaimSchema,
   loginSchema,
+  lupaPasswordSchema,
   registerSchema,
 } from "../lib/validation.js";
 import { authenticate, authUserId, requirePenghuni } from "../middleware/auth.js";
@@ -51,6 +54,14 @@ authRouter.post(
       throw ApiError.conflict("Username sudah terdaftar.");
     }
 
+    const emailDipakai = await prisma.user.findFirst({
+      where: { email: { equals: input.email, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (emailDipakai) {
+      throw ApiError.conflict("Email sudah dipakai akun lain.");
+    }
+
     const nomorHp = input.nomorHp;
 
     if (nomorHp) {
@@ -80,6 +91,7 @@ authRouter.post(
       data: {
         nama: input.nama,
         username: input.username,
+        email: input.email,
         password: await bcrypt.hash(input.password, SALT_ROUNDS),
         role: "PENGHUNI",
         ...(nomorHp
@@ -139,6 +151,85 @@ authRouter.post("/logout", (_req, res) => {
   res.json({ success: true, message: "Logout berhasil." });
 });
 
+/**
+ * Lupa password mandiri: penghuni memasukkan username atau email, sistem
+ * membuat password sementara lalu mengirimkannya ke email terdaftar.
+ */
+authRouter.post(
+  "/lupa-password",
+  asyncHandler(async (req, res) => {
+    const { identifier } = lupaPasswordSchema.parse(req.body);
+    const kunci = `reset|${req.ip ?? "tanpa-ip"}|${identifier.toLowerCase()}`;
+
+    const menitBlokir = sisaBlokirLogin(kunci);
+    if (menitBlokir > 0) {
+      throw ApiError.tooManyRequests(
+        `Terlalu banyak permintaan reset password. Coba lagi dalam ${menitBlokir} menit.`,
+      );
+    }
+    catatGagalLogin(kunci);
+
+    if (!emailTerkonfigurasi()) {
+      throw new ApiError(
+        503,
+        "Fitur reset password lewat email belum dikonfigurasi. Hubungi admin kos.",
+      );
+    }
+
+    const pesanUmum =
+      "Jika akun dengan username atau email tersebut terdaftar dan punya email, password sementara sudah dikirim. Periksa kotak masuk atau folder spam.";
+
+    const user = await prisma.user.findFirst({
+      where: {
+        role: "PENGHUNI",
+        OR: [
+          { username: { equals: identifier, mode: "insensitive" } },
+          { email: { equals: identifier, mode: "insensitive" } },
+        ],
+      },
+    });
+    if (!user || !user.email) {
+      res.json({ success: true, message: pesanUmum });
+      return;
+    }
+
+    const passwordSementara = buatPasswordSementara(10);
+    const sebelumnya = {
+      password: user.password,
+      harusGantiPassword: user.harusGantiPassword,
+    };
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: await bcrypt.hash(passwordSementara, SALT_ROUNDS),
+        harusGantiPassword: true,
+      },
+    });
+
+    try {
+      await kirimEmailResetPassword({
+        ke: user.email,
+        nama: user.nama,
+        username: user.username,
+        passwordSementara,
+      });
+    } catch (error) {
+      // Kembalikan password lama supaya akun tidak terkunci bila email gagal.
+      await prisma.user.update({
+        where: { id: user.id },
+        data: sebelumnya,
+      });
+      console.error("Gagal mengirim email reset password:", error);
+      throw new ApiError(
+        502,
+        "Permintaan reset password gagal diproses. Coba lagi beberapa saat lagi.",
+      );
+    }
+
+    res.json({ success: true, message: pesanUmum });
+  }),
+);
+
 authRouter.get(
   "/me",
   authenticate,
@@ -180,6 +271,43 @@ authRouter.patch(
     });
 
     res.json({ success: true, message: "Password berhasil diubah." });
+  }),
+);
+
+/** Penghuni mengatur atau mengganti email akun untuk reset password. */
+authRouter.patch(
+  "/email",
+  authenticate,
+  asyncHandler(async (req, res) => {
+    const input = emailSchema.parse(req.body);
+    const userId = authUserId(req);
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw ApiError.unauthorized("Akun tidak ditemukan.");
+    if (user.role === "ADMIN") {
+      throw ApiError.forbidden("Email akun administrator tidak dapat diubah.");
+    }
+
+    const bentrok = await prisma.user.findFirst({
+      where: {
+        email: { equals: input.email, mode: "insensitive" },
+        id: { not: userId },
+      },
+      select: { id: true },
+    });
+    if (bentrok) throw ApiError.conflict("Email sudah dipakai akun lain.");
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { email: input.email },
+      include: { klaim: true },
+    });
+
+    res.json({
+      success: true,
+      message: "Email akun berhasil disimpan.",
+      user: userToApi(updated),
+    });
   }),
 );
 

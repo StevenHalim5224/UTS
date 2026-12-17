@@ -89,7 +89,7 @@ export default function Modal({ title, onClose, children }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+      className="modal-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -100,17 +100,15 @@ export default function Modal({ title, onClose, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none"
+        className="modal-card"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
-          <h3 id={titleId} className="text-lg font-bold text-slate-800">
-            {title}
-          </h3>
+        <div className="modal-head">
+          <h3 id={titleId}>{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="modal-close"
           >
             <X size={20} aria-hidden="true" />
           </button>

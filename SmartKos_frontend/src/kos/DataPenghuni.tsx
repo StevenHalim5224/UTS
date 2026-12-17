@@ -1,15 +1,4 @@
-import {
-  BadgeCheck,
-  Check,
-  Copy,
-  KeyRound,
-  LogOut,
-  Pencil,
-  Plus,
-  Send,
-  ShieldQuestion,
-  Trash2,
-} from "lucide-react";
+import { BadgeCheck, Plus, ShieldQuestion } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
@@ -37,7 +26,7 @@ const DataPenghuni = () => {
     keluarPenghuni,
     hapusDataPenghuniLama,
     setujuiKlaim,
-    resetPasswordPenghuni,
+    aturEmailPenghuni,
   } = useKos();
   const { notify } = useToast();
 
@@ -55,17 +44,12 @@ const DataPenghuni = () => {
     setujui: boolean;
   } | null>(null);
 
-  const [resetTarget, setResetTarget] = useState<{
+  const [emailTarget, setEmailTarget] = useState<{
     id: string;
     nama: string;
-    nomorHp: string;
+    email: string;
   } | null>(null);
-  const [passwordHasil, setPasswordHasil] = useState<{
-    nama: string;
-    nomorHp: string;
-    password: string;
-  } | null>(null);
-  const [tersalin, setTersalin] = useState(false);
+  const [emailInput, setEmailInput] = useState("");
 
   const nomorKamarById = useMemo(
     () => new Map(kamar.map((k) => [k.id, k.nomor])),
@@ -139,30 +123,25 @@ const DataPenghuni = () => {
     else notify(hasil.message);
   };
 
-  const handleReset = async () => {
-    if (!resetTarget) return;
-    const hasil = await resetPasswordPenghuni(resetTarget.id);
-    if (!hasil.success || !hasil.passwordSementara) {
+  const bukaEmail = (target: { id: string; nama: string; email?: string }) => {
+    setEmailTarget({ id: target.id, nama: target.nama, email: target.email ?? "" });
+    setEmailInput(target.email ?? "");
+  };
+
+  const handleSimpanEmail = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!emailTarget) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.trim())) {
+      notify("Format email tidak valid.", "error");
+      return;
+    }
+    const hasil = await aturEmailPenghuni(emailTarget.id, emailInput.trim());
+    if (!hasil.success) {
       notify(hasil.message, "error");
       return;
     }
-    setPasswordHasil({
-      nama: resetTarget.nama,
-      nomorHp: resetTarget.nomorHp,
-      password: hasil.passwordSementara,
-    });
-    setTersalin(false);
     notify(hasil.message);
-  };
-
-  const handleSalin = async () => {
-    if (!passwordHasil) return;
-    try {
-      await navigator.clipboard.writeText(passwordHasil.password);
-      setTersalin(true);
-    } catch {
-      notify("Gagal menyalin. Salin password secara manual.", "error");
-    }
+    setEmailTarget(null);
   };
 
   const handleKlaim = async () => {
@@ -172,18 +151,24 @@ const DataPenghuni = () => {
     else notify(hasil.message);
   };
 
+  const bulanTahun = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  const jumlahPunyaAkun = penghuni.filter((p) => p.userId).length;
+
   return (
     <div className="space-y-6">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">SMARTKOS WORKSPACE</p>
-          <h2 className="text-xl font-bold text-slate-800">Data Penghuni</h2>
-          <p className="text-sm text-slate-500">
-            Kelola data penghuni, alokasi kamar, dan permintaan penautan akun.
+          <p className="eyebrow">Manajemen · {bulanTahun}</p>
+          <h2>Data penghuni</h2>
+          <p>
+            Kelola data penghuni, kamar, dan permintaan penautan akun.
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={() => bukaTambah()}>
-          <Plus size={17} aria-hidden="true" /> Tambah Penghuni
+          <Plus size={17} aria-hidden="true" /> Tambah penghuni
         </button>
       </div>
 
@@ -266,7 +251,7 @@ const DataPenghuni = () => {
                         )}
                       </td>
                       <td>
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-3">
                           {!bisaSetujui && (
                             <button
                               type="button"
@@ -321,11 +306,22 @@ const DataPenghuni = () => {
       )}
 
       <div className="data-card">
+        <div className="panel-toolbar">
+          <div>
+            <h3>Daftar penghuni</h3>
+            <p>
+              {penghuni.length} penghuni · {jumlahPunyaAkun} punya akun
+            </p>
+          </div>
+          <span className="caption">
+            Akun tidak otomatis terhubung ke kamar.
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr>
-                <th scope="col">Nama Penghuni</th>
+                <th scope="col">Nama penghuni</th>
                 <th scope="col">Kontak</th>
                 <th scope="col">Kamar</th>
                 <th scope="col">Status</th>
@@ -338,11 +334,27 @@ const DataPenghuni = () => {
               {penghuni.length > 0 ? (
                 penghuni.map((p) => (
                   <tr key={p.id}>
-                    <td className="font-bold text-slate-800">{p.nama}</td>
-                    <td className="text-slate-600">
-                      {nomorHpTampil(p.nomorHp)}
+                    <td className="font-semibold text-slate-800">{p.nama}</td>
+                    <td>
+                      <span className="text-slate-500">
+                        {nomorHpTampil(p.nomorHp)}
+                      </span>
+                      {p.userId && (
+                        <div className="email-cell mt-1">
+                          <span className="caption">
+                            {p.emailAkun ?? "Belum ada email akun"}
+                          </span>
+                          <button
+                            type="button"
+                            className="link-action is-muted"
+                            onClick={() => bukaEmail(p)}
+                          >
+                            {p.emailAkun ? "Ubah email" : "Atur email"}
+                          </button>
+                        </div>
+                      )}
                     </td>
-                    <td className="font-medium text-slate-600">
+                    <td className="text-slate-500">
                       Kamar {nomorKamarById.get(p.kamarId) ?? "Tidak diketahui"}
                     </td>
                     <td>
@@ -351,39 +363,23 @@ const DataPenghuni = () => {
                           p.statusAktif ? "badge-success" : "badge-neutral"
                         }`}
                       >
-                        {p.statusAktif ? "Aktif" : "Sudah Keluar"}
+                        {p.statusAktif ? "Aktif" : "Sudah keluar"}
                       </span>
                     </td>
                     <td>
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {p.userId && (
-                          <button
-                            type="button"
-                            className="btn-secondary btn-sm"
-                            onClick={() =>
-                              setResetTarget({
-                                id: p.id,
-                                nama: p.nama,
-                                nomorHp: p.nomorHp,
-                              })
-                            }
-                          >
-                            <KeyRound size={14} aria-hidden="true" /> Reset
-                            password
-                          </button>
-                        )}
+                      <div className="flex flex-wrap items-center justify-end gap-3">
                         {p.statusAktif ? (
                           <>
                             <button
                               type="button"
-                              className="btn-secondary btn-sm"
+                              className="link-action is-muted"
                               onClick={() => bukaEdit(p.id)}
                             >
-                              <Pencil size={14} aria-hidden="true" /> Edit
+                              Edit
                             </button>
                             <button
                               type="button"
-                              className="btn-danger-soft btn-sm"
+                              className="link-action is-danger"
                               onClick={() =>
                                 setKonfirmasi({
                                   aksi: "checkout",
@@ -392,13 +388,13 @@ const DataPenghuni = () => {
                                 })
                               }
                             >
-                              <LogOut size={14} aria-hidden="true" /> Checkout
+                              Checkout
                             </button>
                           </>
                         ) : (
                           <button
                             type="button"
-                            className="btn-secondary btn-sm"
+                            className="link-action is-danger"
                             onClick={() =>
                               setKonfirmasi({
                                 aksi: "hapus",
@@ -407,7 +403,7 @@ const DataPenghuni = () => {
                               })
                             }
                           >
-                            <Trash2 size={14} aria-hidden="true" /> Hapus
+                            Hapus
                           </button>
                         )}
                       </div>
@@ -429,7 +425,7 @@ const DataPenghuni = () => {
       {mode && (
         <Modal
           title={
-            mode === "edit" ? "Edit Data Penghuni" : "Tambah Penghuni Baru"
+            mode === "edit" ? "Edit data penghuni" : "Tambah penghuni baru"
           }
           onClose={tutupForm}
         >
@@ -468,7 +464,7 @@ const DataPenghuni = () => {
               <select
                 id="penghuni-kamar"
                 required
-                className="form-input disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                className="form-input"
                 disabled={kamarPilihan.length === 0}
                 aria-describedby={
                   kamarPilihan.length === 0 ? "penghuni-kamar-hint" : undefined
@@ -539,75 +535,46 @@ const DataPenghuni = () => {
         />
       )}
 
-      {resetTarget && (
-        <ConfirmDialog
-          title="Reset password penghuni"
-          message={`Password lama ${resetTarget.nama} tidak bisa dipulihkan. Sistem akan membuat password sementara dan penghuni wajib menggantinya saat login.`}
-          confirmLabel="Ya, reset"
-          tone="danger"
-          onConfirm={() => void handleReset()}
-          onClose={() => setResetTarget(null)}
-        />
+      {emailTarget && (
+        <Modal
+          title="Email akun penghuni"
+          onClose={() => setEmailTarget(null)}
+        >
+          <form onSubmit={handleSimpanEmail} className="modal-body space-y-4">
+            <p className="text-sm leading-relaxed text-slate-600">
+              Email untuk <strong>{emailTarget.nama}</strong> dipakai untuk
+              reset password lewat tautan "Lupa password" di halaman login.
+            </p>
+            <div>
+              <label htmlFor="email-akun" className="form-label">
+                Email
+              </label>
+              <input
+                id="email-akun"
+                type="email"
+                required
+                autoComplete="off"
+                className="form-input"
+                placeholder="nama@email.com"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+              />
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setEmailTarget(null)}
+              >
+                Batal
+              </button>
+              <button type="submit" className="btn-primary">
+                Simpan email
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
-
-      {passwordHasil &&
-        (() => {
-          const nomorWa = passwordHasil.nomorHp
-            .replace(/\D/g, "")
-            .replace(/^0/, "62");
-          const pesanWa = `Halo ${passwordHasil.nama}, password sementara akun SmartKos Anda: ${passwordHasil.password}. Silakan masuk, lalu ganti password.`;
-          const linkWa = `https://wa.me/${nomorWa}?text=${encodeURIComponent(pesanWa)}`;
-          return (
-            <Modal
-              title="Password sementara"
-              onClose={() => setPasswordHasil(null)}
-            >
-              <div className="modal-body space-y-4">
-                <p className="text-sm leading-relaxed text-slate-600">
-                  Password baru untuk <strong>{passwordHasil.nama}</strong>.
-                  Password ini hanya tampil sekali; setelah kotak ditutup,
-                  password tidak bisa dilihat lagi.
-                </p>
-                <div className="password-result">
-                  <code>{passwordHasil.password}</code>
-                  <button
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={() => void handleSalin()}
-                  >
-                    {tersalin ? (
-                      <Check size={14} aria-hidden="true" />
-                    ) : (
-                      <Copy size={14} aria-hidden="true" />
-                    )}
-                    {tersalin ? "Tersalin" : "Salin"}
-                  </button>
-                </div>
-                <p className="form-hint">
-                  Penghuni wajib mengganti password ini saat login berikutnya.
-                  Sampaikan lewat WhatsApp atau langsung.
-                </p>
-              </div>
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setPasswordHasil(null)}
-                >
-                  Tutup
-                </button>
-                <a
-                  className="btn-primary"
-                  href={linkWa}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Send size={15} aria-hidden="true" /> Kirim WhatsApp
-                </a>
-              </div>
-            </Modal>
-          );
-        })()}
 
       {klaimTarget && (
         <ConfirmDialog

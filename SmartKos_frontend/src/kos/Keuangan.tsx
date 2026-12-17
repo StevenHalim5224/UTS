@@ -1,4 +1,4 @@
-import { Check, Plus, Search, X } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
@@ -169,20 +169,23 @@ const Keuangan = () => {
     else notify(hasil.message);
   };
 
+  const bulanTahun = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+
   return (
     <div className="space-y-6">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">SMARTKOS WORKSPACE</p>
-          <h2 className="text-2xl font-bold text-slate-800">
-            Manajemen Keuangan
-          </h2>
-          <p className="text-sm text-slate-500">
-            Pantau pemasukan, pengeluaran, tagihan, dan saldo bersih kos.
+          <p className="eyebrow">Keuangan · {bulanTahun}</p>
+          <h2>Keuangan</h2>
+          <p>
+            Pantau pemasukan, pengeluaran, tagihan, dan saldo bersih.
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={handleBukaModal}>
-          <Plus size={17} aria-hidden="true" /> Tambah Transaksi
+          <Plus size={17} aria-hidden="true" /> Tambah transaksi
         </button>
       </div>
 
@@ -229,39 +232,42 @@ const Keuangan = () => {
         {kataKunci ? ` · pencarian “${cari.trim()}”` : ""}
       </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <article className="stat-card green">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <article className="stat-card">
           <div className="stat-top">
-            <span>Saldo Bersih</span>
+            <span>Saldo bersih</span>
           </div>
           <p className="stat-value">{rupiah(saldoBersih)}</p>
+          <p className="stat-meta">Ringkasan {labelFilter}</p>
         </article>
-        <article className="stat-card blue">
+        <article className="stat-card">
           <div className="stat-top">
-            <span>Total Pemasukan</span>
+            <span>Total pemasukan</span>
           </div>
           <p className="stat-value">{rupiah(totalPemasukan)}</p>
+          <p className="stat-meta">Dana masuk yang tercatat</p>
         </article>
-        <article className="stat-card rose">
+        <article className="stat-card">
           <div className="stat-top">
-            <span>Total Pengeluaran</span>
+            <span>Total pengeluaran</span>
           </div>
           <p className="stat-value">{rupiah(totalPengeluaran)}</p>
+          <p className="stat-meta">Biaya operasional tercatat</p>
         </article>
       </div>
 
       <div className="data-card">
         <div className="panel-toolbar">
           <div>
-            <h3 className="flex items-center gap-2 font-semibold text-slate-800">
-              Tagihan Penghuni
+            <h3 className="flex items-center gap-2">
+              Tagihan penghuni
               {jumlahMenunggu > 0 && (
-                <span className="badge-warning">{jumlahMenunggu} menunggu</span>
+                <span className="badge-warning">
+                  {jumlahMenunggu} menunggu
+                </span>
               )}
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Terbitkan tagihan bulanan dan verifikasi pembayaran penghuni.
-            </p>
+            <p>Terbitkan tagihan bulanan dan verifikasi pembayaran penghuni.</p>
           </div>
           <button
             type="button"
@@ -291,7 +297,7 @@ const Keuangan = () => {
                 <th scope="col">Penghuni</th>
                 <th scope="col">Kamar</th>
                 <th scope="col">Periode</th>
-                <th scope="col">Jatuh Tempo</th>
+                <th scope="col">Jatuh tempo</th>
                 <th scope="col">Jumlah</th>
                 <th scope="col">Status</th>
                 <th scope="col" className="text-right">
@@ -310,13 +316,13 @@ const Keuangan = () => {
                           t.namaPenghuni ??
                           "Penghuni"}
                       </td>
-                      <td className="text-slate-600">
+                      <td className="text-slate-500">
                         {nomorKamar.get(t.kamarId) ?? t.nomorKamar ?? "-"}
                       </td>
-                      <td className="text-slate-600">
+                      <td className="text-slate-500">
                         {labelPeriode(t.periode)}
                       </td>
-                      <td className="whitespace-nowrap text-slate-600">
+                      <td className="whitespace-nowrap text-slate-500">
                         {formatTanggal(t.tanggalJatuhTempo)}
                       </td>
                       <td className="whitespace-nowrap font-medium text-slate-800">
@@ -329,30 +335,30 @@ const Keuangan = () => {
                       </td>
                       <td>
                         {t.status === "Menunggu Verifikasi" ? (
-                          <div className="flex flex-wrap justify-end gap-2">
+                          <div className="flex flex-wrap items-center justify-end gap-3">
                             {t.buktiTransfer && (
                               <a
                                 href={urlBuktiTransfer(t.buktiTransfer)}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="btn-secondary btn-sm"
+                                className="link-action is-muted"
                               >
                                 Bukti
                               </a>
                             )}
                             <button
                               type="button"
-                              className="btn-success-soft btn-sm"
+                              className="link-action is-success"
                               onClick={() => handleVerifikasi(t.id, true)}
                             >
-                              <Check size={14} aria-hidden="true" /> Verifikasi
+                              Verifikasi
                             </button>
                             <button
                               type="button"
-                              className="btn-danger-soft btn-sm"
+                              className="link-action is-danger"
                               onClick={() => setTolakTarget(t)}
                             >
-                              <X size={14} aria-hidden="true" /> Tolak
+                              Tolak
                             </button>
                           </div>
                         ) : (
@@ -385,10 +391,8 @@ const Keuangan = () => {
       <div className="data-card">
         <div className="panel-toolbar">
           <div>
-            <h3 className="font-semibold text-slate-800">Riwayat Transaksi</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              {transaksiTampil.length} transaksi pada filter aktif.
-            </p>
+            <h3>Riwayat transaksi</h3>
+            <p>{transaksiTampil.length} transaksi pada filter aktif.</p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -407,7 +411,7 @@ const Keuangan = () => {
               {transaksiTampil.length > 0 ? (
                 transaksiTampil.map((t) => (
                   <tr key={t.id}>
-                    <td className="text-slate-600">
+                    <td className="whitespace-nowrap text-slate-500">
                       {formatTanggal(t.tanggal)}
                     </td>
                     <td className="font-medium text-slate-800">
@@ -415,17 +419,15 @@ const Keuangan = () => {
                     </td>
                     <td>
                       <span
-                        className={`badge ${
-                          t.tipe === "Pemasukan"
-                            ? "badge-income"
-                            : "badge-expense"
+                        className={`transaction-badge ${
+                          t.tipe === "Pemasukan" ? "income" : "expense"
                         }`}
                       >
                         {t.tipe}
                       </span>
                     </td>
                     <td
-                      className={`text-right font-bold ${
+                      className={`text-right font-semibold whitespace-nowrap ${
                         t.tipe === "Pemasukan"
                           ? "income-text"
                           : "expense-text"
@@ -451,7 +453,7 @@ const Keuangan = () => {
 
       {showModal && (
         <Modal
-          title="Tambah Transaksi Baru"
+          title="Tambah transaksi baru"
           onClose={() => setShowModal(false)}
         >
           <form onSubmit={handleSimpan} className="modal-body space-y-4">

@@ -19,6 +19,8 @@ export interface Penghuni {
   nama: string;
   /** Username akun login milik penghuni (opsional untuk data lama). */
   username?: string;
+  /** Email akun login yang tertaut (untuk reset password). */
+  emailAkun?: string;
   nomorHp: string;
   tanggalMasuk: string;
   tanggalKeluar: string | null;
@@ -43,6 +45,7 @@ export interface User {
   id: string;
   nama: string;
   username: string;
+  email?: string;
   role: RoleUser;
   /** true setelah admin mereset password; wajib ganti password saat login. */
   harusGantiPassword?: boolean;

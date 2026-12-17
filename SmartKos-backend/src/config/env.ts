@@ -27,6 +27,10 @@ function readPort(): number {
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : 4000;
 }
 
+const smtpUser = readEnv("SMTP_USER", "");
+const smtpPass = readEnv("SMTP_PASS", "");
+const portSmtp = Number(readEnv("SMTP_PORT", "465"));
+
 export const env = {
   port: readPort(),
   databaseUrl: readEnv("DATABASE_URL", ""),
@@ -38,4 +42,11 @@ export const env = {
     .filter(Boolean),
   uploadDir: readEnv("UPLOAD_DIR", "uploads"),
   maxUploadBytes: 5 * 1024 * 1024,
+  // Google SMTP (atau SMTP lain): default smtp.gmail.com:465 dengan App Password.
+  smtpHost: readEnv("SMTP_HOST", "smtp.gmail.com"),
+  smtpPort: Number.isInteger(portSmtp) && portSmtp > 0 && portSmtp < 65536 ? portSmtp : 465,
+  smtpUser,
+  smtpPass,
+  smtpFrom: readEnv("SMTP_FROM", smtpUser ? `"SmartKos" <${smtpUser}>` : ""),
+  emailAktif: Boolean(smtpUser && smtpPass),
 };
