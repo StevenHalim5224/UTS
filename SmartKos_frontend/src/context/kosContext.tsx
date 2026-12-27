@@ -146,6 +146,8 @@ interface KosContextType {
   bayarOnline: (id: string) => Promise<HasilPembayaranOnline>;
   /** Tanya status pesanan Midtrans lalu muat ulang tagihan. */
   cekStatusTagihan: (id: string) => Promise<HasilCekStatus>;
+  /** Ambil ulang semua data dari API. */
+  muatUlang: () => Promise<void>;
   verifikasiTagihan: (id: string, setujui: boolean) => Promise<HasilAksi>;
   buatTagihanBulanIni: () => Promise<HasilBuatTagihan>;
 }
@@ -379,6 +381,10 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
     [muatData, currentUser],
   );
 
+  const muatUlang = useCallback(async () => {
+    await muatData(currentUser);
+  }, [muatData, currentUser]);
+
   const penghuniSaya = useMemo<Penghuni | null>(() => {
     if (!currentUser?.penghuniId) return null;
     return penghuni.find((p) => p.id === currentUser.penghuniId) ?? null;
@@ -471,6 +477,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       },
       bayarOnline,
       cekStatusTagihan,
+      muatUlang,
       verifikasiTagihan: (id, setujui) =>
         jalankan(`/tagihan/${id}/verifikasi`, { method: "POST", body: { setujui } }),
     }),
@@ -494,6 +501,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       buatTagihanBulanIni,
       bayarOnline,
       cekStatusTagihan,
+      muatUlang,
       jalankan,
       jalankanSesi,
     ],

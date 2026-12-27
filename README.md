@@ -158,7 +158,8 @@ Semua endpoint selain register/login memerlukan header
   bisa dihapus. ID kamar mengikuti nomor (`k-101`); bila nomor diubah, ID ikut
   berubah dan relasi tagihan/keluhan tetap tersambung.
 - **Data penghuni:** tambah/ubah penghuni, atur kamar, checkout, hapus data
-  penghuni yang sudah keluar.
+  penghuni yang sudah keluar. Tanggal masuk terisi otomatis saat penghuni
+  ditambahkan dan tampil di tabel.
 - **Penautan akun:** setujui/tolak permintaan penautan akun ke data kamar.
 - **Keuangan:** catat pemasukan/pengeluaran, terbitkan tagihan bulan berjalan
   (jatuh tempo mengikuti tanggal masuk penghuni, maksimal hari terakhir bulan),

@@ -69,6 +69,7 @@ export default function TagihanSaya() {
     bayarTagihan,
     bayarOnline,
     cekStatusTagihan,
+    muatUlang,
     currentUser,
   } = useKos();
   const { notify } = useToast();
@@ -179,14 +180,31 @@ export default function TagihanSaya() {
           notify("Midtrans Snap tidak tersedia. Muat ulang halaman lalu coba lagi.", "error");
           return;
         }
+        let selesai = false;
         snap.pay(hasil.data.token, {
-          onSuccess: () => void selesaikanPembayaranOnline(id),
-          onPending: () => void selesaikanPembayaranOnline(id),
+          onSuccess: () => {
+            selesai = true;
+            void selesaikanPembayaranOnline(id);
+          },
+          onPending: () => {
+            selesai = true;
+            void selesaikanPembayaranOnline(id);
+          },
           onError: () => {
+            selesai = true;
             setMemproses(false);
             notify("Pembayaran online gagal. Coba lagi atau pilih Tunai.", "error");
+            void muatUlang();
           },
-          onClose: () => setMemproses(false),
+          onClose: () => {
+            setMemproses(false);
+            if (selesai) return;
+            notify(
+              "Pembayaran belum selesai. Selesaikan pembayaran lalu klik Cek status.",
+              "info",
+            );
+            void muatUlang();
+          },
         });
       } catch (error) {
         setMemproses(false);
