@@ -235,13 +235,10 @@ penghuniRouter.delete(
     // jadi riwayat keuangan tetap tersimpan.
     await prisma.penghuni.delete({ where: { id: target.id } });
 
+    const tanggalKeluar = toDateOnly(target.tanggalKeluar);
     res.json({
       success: true,
-      message: `Data ${target.nama} dihapus${
-        toDateOnly(target.tanggalKeluar)
-          ? ` (keluar ${toDateOnly(target.tanggalKeluar)})`
-          : ""
-      }.`,
+      message: `Data ${target.nama} dihapus${tanggalKeluar ? ` (keluar ${tanggalKeluar})` : ""}.`,
     });
   }),
 );

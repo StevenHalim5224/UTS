@@ -631,6 +631,9 @@ textarea {
   text-align: left;
   white-space: nowrap;
 }
+.app-main th.text-right {
+  text-align: right;
+}
 .app-main td {
   padding: 14px 24px;
   font-size: 13px;

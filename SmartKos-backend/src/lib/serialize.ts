@@ -20,30 +20,25 @@ import { toDateOnly } from "./dates.js";
  * sudah ada sejak versi localStorage. Semua penerjemahan ada di file ini.
  */
 
-export type RoleApi = "admin" | "penghuni";
+type RoleApi = "admin" | "penghuni";
 
-export const roleToApi: Record<Role, RoleApi> = {
+const roleToApi: Record<Role, RoleApi> = {
   ADMIN: "admin",
   PENGHUNI: "penghuni",
 };
 
-export const statusKamarToApi: Record<StatusKamar, "Kosong" | "Terisi"> = {
+const statusKamarToApi: Record<StatusKamar, "Kosong" | "Terisi"> = {
   KOSONG: "Kosong",
   TERISI: "Terisi",
 };
 
-export const statusKamarToDb: Record<string, StatusKamar> = {
-  Kosong: "KOSONG",
-  Terisi: "TERISI",
-};
-
-export const statusTagihanToApi: Record<StatusTagihan, string> = {
+const statusTagihanToApi: Record<StatusTagihan, string> = {
   BELUM_DIBAYAR: "Belum Dibayar",
   MENUNGGU_VERIFIKASI: "Menunggu Verifikasi",
   LUNAS: "Lunas",
 };
 
-export const tipeTransaksiToApi: Record<TipeTransaksi, "Pemasukan" | "Pengeluaran"> = {
+const tipeTransaksiToApi: Record<TipeTransaksi, "Pemasukan" | "Pengeluaran"> = {
   PEMASUKAN: "Pemasukan",
   PENGELUARAN: "Pengeluaran",
 };
@@ -53,7 +48,7 @@ export const tipeTransaksiToDb: Record<string, TipeTransaksi> = {
   Pengeluaran: "PENGELUARAN",
 };
 
-export const statusKeluhanToApi: Record<StatusKeluhan, string> = {
+const statusKeluhanToApi: Record<StatusKeluhan, string> = {
   PENDING: "Pending",
   PROSES: "Proses",
   SELESAI: "Selesai",
@@ -65,7 +60,7 @@ export const statusKeluhanToDb: Record<string, StatusKeluhan> = {
   Selesai: "SELESAI",
 };
 
-export const statusKlaimToApi: Record<StatusKlaim, string> = {
+const statusKlaimToApi: Record<StatusKlaim, string> = {
   MENUNGGU: "Menunggu",
   DISETUJUI: "Disetujui",
   DITOLAK: "Ditolak",
@@ -76,7 +71,7 @@ type KlaimRingkas = Pick<
   "nomorHp" | "status" | "diajukanPada" | "diputuskanPada" | "catatan"
 >;
 
-export interface UserApi {
+interface UserApi {
   id: string;
   nama: string;
   username: string;
@@ -93,7 +88,7 @@ export interface UserApi {
   };
 }
 
-export function klaimToApi(klaim: KlaimRingkas) {
+function klaimToApi(klaim: KlaimRingkas) {
   const diputuskanPada = toDateOnly(klaim.diputuskanPada);
   return {
     nomorHp: klaim.nomorHp,
@@ -161,6 +156,7 @@ export function tagihanToApi(tagihan: TagihanRecord) {
     buktiTransfer: tagihan.buktiTransfer
       ? `/uploads/${tagihan.buktiTransfer.split(/[\\/]/).pop()}`
       : undefined,
+    midtransStatus: tagihan.midtransStatus ?? undefined,
   };
 }
 

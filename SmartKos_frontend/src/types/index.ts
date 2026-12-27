@@ -72,6 +72,8 @@ export interface Tagihan {
   catatan?: string;
   /** Path file bukti transfer yang diunggah penghuni. */
   buktiTransfer?: string;
+  /** Status pesanan Midtrans terakhir: "pending" berarti masih menunggu pembayaran. */
+  midtransStatus?: string;
 }
 
 export interface Transaksi {

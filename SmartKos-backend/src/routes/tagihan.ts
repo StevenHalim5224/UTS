@@ -1,9 +1,16 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
+import type { Tagihan } from "@prisma/client";
+import { env } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { currentPeriode, dueDateForPeriode, todayDate } from "../lib/dates.js";
-import { asyncHandler, param } from "../lib/http.js";
-import { prisma } from "../lib/prisma.js";
 import { labelPeriode } from "../lib/format-periode.js";
+import { asyncHandler, param } from "../lib/http.js";
+import {
+  buatTokenSnap,
+  cekStatusMidtrans,
+  klasifikasiStatus,
+} from "../lib/midtrans.js";
+import { prisma } from "../lib/prisma.js";
 import { tagihanToApi } from "../lib/serialize.js";
 import { uploadBuktiTransfer } from "../lib/upload.js";
 import { bayarSchema, verifikasiSchema } from "../lib/validation.js";
@@ -75,7 +82,7 @@ tagihanRouter.post(
           kamarId: penghuni.kamar.id,
           nomorKamar: penghuni.kamar.nomor,
           periode,
-          tanggalJatuhTempo: dueDateForPeriode(periode, 10),
+          tanggalJatuhTempo: dueDateForPeriode(periode, penghuni.tanggalMasuk.getUTCDate()),
           jumlah: penghuni.kamar.harga,
           status: "BELUM_DIBAYAR",
         },
@@ -96,7 +103,7 @@ tagihanRouter.post(
   }),
 );
 
-/** Penghuni mengirim konfirmasi pembayaran beserta bukti transfer (opsional). */
+/** Penghuni mengirim konfirmasi pembayaran tunai (bukti transfer opsional). */
 tagihanRouter.post(
   "/:id/bayar",
   requirePenghuni,
@@ -140,6 +147,195 @@ tagihanRouter.post(
       success: true,
       message:
         "Konfirmasi pembayaran terkirim. Admin akan memverifikasi dalam 1x24 jam.",
+      data: tagihanToApi(updated),
+    });
+  }),
+);
+
+/** Tagihan milik penghuni yang masih boleh dibayar. */
+async function tagihanUntukDibayar(req: Request, penghuniId: string) {
+  const tagihan = await prisma.tagihan.findUnique({
+    where: { id: param(req, "id") },
+    include: { penghuni: { select: { statusAktif: true } } },
+  });
+
+  if (!tagihan) throw ApiError.notFound("Tagihan tidak ditemukan.");
+  if (tagihan.penghuniId !== penghuniId) {
+    throw ApiError.forbidden("Anda hanya dapat membayar tagihan milik sendiri.");
+  }
+  if (tagihan.penghuni && !tagihan.penghuni.statusAktif) {
+    throw ApiError.conflict(
+      "Penghuni yang sudah checkout tidak bisa mengirim pembayaran.",
+    );
+  }
+  if (tagihan.status !== "BELUM_DIBAYAR") {
+    throw ApiError.conflict("Tagihan ini tidak berada pada status Belum Dibayar.");
+  }
+  return tagihan;
+}
+
+function buatOrderId(tagihanId: string) {
+  return `SK-${tagihanId.slice(0, 8)}-${Date.now()}`;
+}
+
+function pesanMidtrans(error: unknown) {
+  const detail = error instanceof Error ? error.message : "Kesalahan tidak diketahui";
+  return `Gagal memproses pembayaran online: ${detail}`;
+}
+
+/** Buat pesanan Snap. Pesanan pending yang ada dipakai ulang agar tidak ada dua tagihan aktif. */
+tagihanRouter.post(
+  "/:id/midtrans",
+  requirePenghuni,
+  asyncHandler(async (req, res) => {
+    if (!env.midtransAktif) {
+      throw new ApiError(503, "Pembayaran online belum dikonfigurasi admin.");
+    }
+    const me = await profilSaya(authUserId(req));
+    if (!me?.penghuniId) {
+      throw ApiError.forbidden("Akun Anda belum terhubung ke data penghuni.");
+    }
+    const tagihan = await tagihanUntukDibayar(req, me.penghuniId);
+
+    const orderLama =
+      tagihan.midtransOrderId && tagihan.midtransStatus === "pending"
+        ? tagihan.midtransOrderId
+        : null;
+
+    let orderId = orderLama ?? buatOrderId(tagihan.id);
+    let token: string;
+
+    try {
+      token = await buatTokenSnap(orderId, tagihan.jumlah);
+    } catch (error) {
+      if (!orderLama) throw new ApiError(502, pesanMidtrans(error));
+
+      orderId = buatOrderId(tagihan.id);
+      try {
+        token = await buatTokenSnap(orderId, tagihan.jumlah);
+      } catch (errorBaru) {
+        throw new ApiError(502, pesanMidtrans(errorBaru));
+      }
+    }
+
+    await prisma.tagihan.update({
+      where: { id: tagihan.id },
+      data: {
+        midtransOrderId: orderId,
+        midtransToken: token,
+        midtransStatus: "pending",
+      },
+    });
+
+    res.json({
+      success: true,
+      message: "Pesanan pembayaran online dibuat.",
+      data: { orderId, token, clientKey: env.midtransClientkey },
+    });
+  }),
+);
+
+/** Tandai tagihan Lunas dan catat pemasukan sekali saja. */
+async function lunasTagihan(tagihan: Tagihan, metode: string, statusMidtrans: string) {
+  return prisma.$transaction(async (tx) => {
+    const sudahAda = await tx.transaksi.findUnique({
+      where: { tagihanId: tagihan.id },
+    });
+    const hasil = await tx.tagihan.update({
+      where: { id: tagihan.id },
+      data: {
+        status: "LUNAS",
+        tanggalBayar: todayDate(),
+        metode,
+        midtransStatus: statusMidtrans,
+      },
+    });
+    if (!sudahAda) {
+      await tx.transaksi.create({
+        data: {
+          keterangan: `Pembayaran sewa ${labelPeriode(tagihan.periode)} - ${tagihan.namaPenghuni}`,
+          jumlah: tagihan.jumlah,
+          tipe: "PEMASUKAN",
+          tanggal: todayDate(),
+          tagihanId: tagihan.id,
+        },
+      });
+    }
+    return hasil;
+  });
+}
+
+/** Tanya status pesanan ke Midtrans lalu perbarui tagihan. */
+tagihanRouter.post(
+  "/:id/cek-status",
+  requirePenghuni,
+  asyncHandler(async (req, res) => {
+    const me = await profilSaya(authUserId(req));
+    if (!me?.penghuniId) {
+      throw ApiError.forbidden("Akun Anda belum terhubung ke data penghuni.");
+    }
+    const tagihan = await prisma.tagihan.findUnique({
+      where: { id: param(req, "id") },
+    });
+    if (!tagihan) throw ApiError.notFound("Tagihan tidak ditemukan.");
+    if (tagihan.penghuniId !== me.penghuniId) {
+      throw ApiError.forbidden("Anda hanya dapat membayar tagihan milik sendiri.");
+    }
+
+    if (tagihan.status === "LUNAS") {
+      res.json({
+        success: true,
+        message: "Tagihan ini sudah lunas.",
+        data: tagihanToApi(tagihan),
+      });
+      return;
+    }
+    if (tagihan.status !== "BELUM_DIBAYAR") {
+      throw ApiError.conflict("Tagihan ini sedang menunggu verifikasi admin.");
+    }
+    if (!tagihan.midtransToken || !tagihan.midtransOrderId) {
+      throw ApiError.conflict(
+        "Belum ada pesanan pembayaran online untuk tagihan ini.",
+      );
+    }
+
+    let status;
+    try {
+      status = await cekStatusMidtrans(
+        tagihan.midtransToken,
+        tagihan.midtransOrderId,
+      );
+    } catch (error) {
+      throw new ApiError(502, pesanMidtrans(error));
+    }
+
+    const hasil = klasifikasiStatus(status);
+    if (hasil === "LUNAS") {
+      const updated = await lunasTagihan(
+        tagihan,
+        "Bayar online (Midtrans)",
+        status.transactionStatus,
+      );
+      res.json({
+        success: true,
+        message: "Pembayaran berhasil. Tagihan sudah lunas.",
+        data: tagihanToApi(updated),
+      });
+      return;
+    }
+
+    const updated = await prisma.tagihan.update({
+      where: { id: tagihan.id },
+      data: {
+        midtransStatus: hasil === "PENDING" ? "pending" : status.transactionStatus,
+      },
+    });
+    res.json({
+      success: true,
+      message:
+        hasil === "PENDING"
+          ? "Pembayaran belum selesai. Selesaikan pembayaran lalu klik Cek status."
+          : "Pembayaran gagal atau kadaluwarsa. Silakan buat pembayaran baru.",
       data: tagihanToApi(updated),
     });
   }),

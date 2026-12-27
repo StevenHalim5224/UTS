@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-/** Membaca env dengan nilai default, dan memperingatkan bila kunci rahasia masih bawaan. */
+/** Ambil nilai env yang sudah di-trim, atau fallback bila kosong. */
 function readEnv(key: string, fallback: string): string {
   const value = process.env[key];
   return value && value.trim() !== "" ? value.trim() : fallback;
@@ -31,6 +31,9 @@ const smtpUser = readEnv("SMTP_USER", "");
 const smtpPass = readEnv("SMTP_PASS", "");
 const portSmtp = Number(readEnv("SMTP_PORT", "465"));
 
+const midtransServerkey = readEnv("MIDTRANS_SERVER_KEY", "")
+const midtransClientkey = readEnv("MIDTRANS_CLIENT_KEY", "")
+
 export const env = {
   port: readPort(),
   databaseUrl: readEnv("DATABASE_URL", ""),
@@ -48,5 +51,9 @@ export const env = {
   smtpUser,
   smtpPass,
   smtpFrom: readEnv("SMTP_FROM", smtpUser ? `"SmartKos" <${smtpUser}>` : ""),
+  midtransServerkey,
+  midtransClientkey,
+  midtransProduction: readEnv("MIDTRANS_IS_PRODUCTION", "false") === "true",
+  midtransAktif: Boolean(midtransServerkey && midtransClientkey),
   emailAktif: Boolean(smtpUser && smtpPass),
 };

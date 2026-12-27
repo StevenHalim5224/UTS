@@ -130,6 +130,10 @@ model Tagihan {
   metode           String?
   catatan          String?
   buktiTransfer    String?
+  midtransOrderId  String? @unique
+  /// Token Snap; dipakai untuk cek status lewat endpoint Snap.
+  midtransToken    String?
+  midtransStatus   String?
   transaksi        Transaksi?
 
   createdAt DateTime @default(now())

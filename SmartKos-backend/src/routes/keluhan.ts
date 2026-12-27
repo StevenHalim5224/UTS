@@ -11,17 +11,21 @@ export const keluhanRouter = Router();
 
 keluhanRouter.use(authenticate);
 
+function profilSaya(userId: string) {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      role: true,
+      penghuni: { select: { kamarId: true, statusAktif: true } },
+    },
+  });
+}
+
 /** Admin melihat semua laporan; penghuni hanya laporan kamarnya. */
 keluhanRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const me = await prisma.user.findUnique({
-      where: { id: authUserId(req) },
-      select: {
-        role: true,
-        penghuni: { select: { kamarId: true, statusAktif: true } },
-      },
-    });
+    const me = await profilSaya(authUserId(req));
 
     const where =
       me?.role === "ADMIN"
@@ -40,17 +44,8 @@ keluhanRouter.post(
   "/",
   asyncHandler(async (req, res) => {
     const input = keluhanSchema.parse(req.body);
-    const userId = authUserId(req);
+    const me = await profilSaya(authUserId(req));
 
-    const me = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        role: true,
-        penghuni: { select: { kamarId: true, statusAktif: true } },
-      },
-    });
-
-    // Laporan keluhan dibuat oleh penghuni; admin hanya menindaklanjuti.
     if (me?.role === "ADMIN") {
       throw ApiError.forbidden("Laporan keluhan dibuat oleh penghuni.");
     }
@@ -124,11 +119,7 @@ keluhanRouter.patch(
 keluhanRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const userId = authUserId(req);
-    const me = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true, penghuni: { select: { kamarId: true } } },
-    });
+    const me = await profilSaya(authUserId(req));
 
     const target = await prisma.keluhan.findUnique({ where: { id: param(req, "id") } });
     if (!target) throw ApiError.notFound("Laporan tidak ditemukan.");

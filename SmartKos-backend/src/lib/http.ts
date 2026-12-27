@@ -15,11 +15,3 @@ export const asyncHandler =
   (req, res, next) => {
     handler(req, res, next).catch(next);
   };
-
-/** Membuang field password sebelum objek user dikirim ke klien. */
-export const tanpaPassword = <T extends { password: string }>(
-  user: T,
-): Omit<T, "password"> => {
-  const { password: _password, ...aman } = user;
-  return aman;
-};

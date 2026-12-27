@@ -136,7 +136,7 @@ SmartKos-backend/
 | Klaim akun | `POST /api/auth/klaim`, `DELETE /api/auth/klaim`, `GET /api/klaim` (admin), `POST /api/klaim/:userId` (admin) |
 | Kamar | `GET /api/kamar`, `POST /api/kamar` (admin), `PATCH /api/kamar/:id` (admin), `DELETE /api/kamar/:id` (admin) |
 | Penghuni | `GET /api/penghuni`, `POST /api/penghuni` (admin), `PATCH /api/penghuni/:id` (admin), `POST /api/penghuni/:id/checkout` (admin), `PATCH /api/penghuni/:id/email-akun` (admin), `DELETE /api/penghuni/:id` (admin) |
-| Tagihan | `GET /api/tagihan`, `POST /api/tagihan/generate` (admin), `POST /api/tagihan/:id/bayar` (penghuni, multipart `bukti`), `POST /api/tagihan/:id/verifikasi` (admin) |
+| Tagihan | `GET /api/tagihan`, `POST /api/tagihan/generate` (admin), `POST /api/tagihan/:id/bayar` (penghuni, tunai; multipart `bukti` opsional), `POST /api/tagihan/:id/midtrans` (penghuni, token Snap), `POST /api/tagihan/:id/cek-status` (penghuni, cek status Midtrans), `POST /api/tagihan/:id/verifikasi` (admin) |
 | Transaksi | `GET /api/transaksi` (admin), `POST /api/transaksi` (admin) |
 | Keluhan | `GET /api/keluhan`, `POST /api/keluhan` (penghuni), `PATCH /api/keluhan/:id/status` (admin), `DELETE /api/keluhan/:id` |
 | Dashboard | `GET /api/dashboard/summary` (admin), `GET /api/dashboard/grafik` (admin) |
@@ -160,7 +160,8 @@ Semua endpoint selain register/login memerlukan header
 - **Data penghuni:** tambah/ubah penghuni, atur kamar, checkout, hapus data
   penghuni yang sudah keluar.
 - **Penautan akun:** setujui/tolak permintaan penautan akun ke data kamar.
-- **Keuangan:** catat pemasukan/pengeluaran, terbitkan tagihan bulan berjalan,
+- **Keuangan:** catat pemasukan/pengeluaran, terbitkan tagihan bulan berjalan
+  (jatuh tempo mengikuti tanggal masuk penghuni, maksimal hari terakhir bulan),
   verifikasi pembayaran (termasuk melihat bukti transfer), filter per periode.
 - **Laporan penghuni:** lihat laporan, ubah status `Pending` → `Proses` →
   `Selesai`, atau hapus laporan.
@@ -169,8 +170,10 @@ Semua endpoint selain register/login memerlukan header
 
 - **Dashboard:** kamar, status penghuni, tagihan belum dibayar, laporan aktif,
   pengingat tagihan jatuh tempo H-3 (badge di menu Tagihan Saya).
-- **Tagihan saya:** lihat tagihan dan jatuh tempo, kirim konfirmasi pembayaran
-  dengan metode dan bukti transfer (opsional).
+- **Tagihan saya:** lihat tagihan dan jatuh tempo, bayar online lewat popup
+  Midtrans (VA, QRIS, e-wallet, kartu) atau kirim konfirmasi pembayaran tunai.
+  Pembayaran online memakai sandbox; tanpa webhook, status dicek ke API Midtrans
+  saat popup selesai atau lewat tombol **Cek status**.
 - **Lapor keluhan:** kirim dan lihat laporan untuk kamar sendiri.
 - **Profil saya:** status penautan kamar, ajukan/batalkan penautan, ganti
   password.
@@ -209,4 +212,8 @@ riwayat migrasi Prisma tidak tercatat dan `db:deploy` berikutnya bisa gagal.
 - Bukti transfer disimpan di `SmartKos-backend/uploads` (maks 5 MB, JPG/PNG/WEBP/PDF) dan
   disajikan pada `/uploads/...`. Pada server tanpa penyimpanan permanen, file
   ini perlu dipindahkan ke object storage.
+- Pembayaran online memakai Midtrans (lihat `.env.example`: `MIDTRANS_SERVER_KEY`,
+  `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION`). Bila kunci kosong, tombol
+  bayar online dibalas 503. URL Snap.js di `TagihanSaya.tsx` masih sandbox
+  (`app.sandbox.midtrans.com`); ganti ke `app.midtrans.com` saat produksi.
 - `.env` berisi kredensial database dan tidak boleh di-commit.

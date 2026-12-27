@@ -324,6 +324,7 @@ const DataPenghuni = () => {
                 <th scope="col">Nama penghuni</th>
                 <th scope="col">Kontak</th>
                 <th scope="col">Kamar</th>
+                <th scope="col">Tanggal masuk</th>
                 <th scope="col">Status</th>
                 <th scope="col" className="text-right">
                   Aksi
@@ -356,6 +357,11 @@ const DataPenghuni = () => {
                     </td>
                     <td className="text-slate-500">
                       Kamar {nomorKamarById.get(p.kamarId) ?? "Tidak diketahui"}
+                    </td>
+                    <td className="whitespace-nowrap text-slate-500">
+                      {p.tanggalMasuk
+                        ? formatTanggal(p.tanggalMasuk)
+                        : "-"}
                     </td>
                     <td>
                       <span
@@ -412,7 +418,7 @@ const DataPenghuni = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="empty-cell">
+                  <td colSpan={6} className="empty-cell">
                     Belum ada data penghuni.
                   </td>
                 </tr>

@@ -8,5 +8,3 @@ export const TIPE_KAMAR = [
   "AC + KM Dalam",
   "VIP",
 ] as const;
-
-export type TipeKamar = (typeof TIPE_KAMAR)[number];

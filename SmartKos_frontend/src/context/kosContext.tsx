@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ApiError, apiRequest, tokenStore } from "../api/client";
+import { ApiError, apiRequest, tokenStore, type OpsiPermintaan } from "../api/client";
 import type {
   GrafikBulanan,
   Kamar,
@@ -22,6 +22,20 @@ import type {
 interface HasilAksi {
   success: boolean;
   message: string;
+}
+
+export interface HasilPembayaranOnline {
+  success: boolean;
+  message: string;
+  /** Token Snap dan client key dari backend untuk membuka popup Midtrans. */
+  data?: { orderId: string; token: string; clientKey: string };
+}
+
+export interface HasilCekStatus {
+  success: boolean;
+  message: string;
+  /** true bila tagihan sudah berubah menjadi Lunas di server. */
+  lunas: boolean;
 }
 
 export interface InputPenghuni {
@@ -128,6 +142,10 @@ interface KosContextType {
     catatan?: string,
     bukti?: File | null,
   ) => Promise<HasilAksi>;
+  /** Minta token Snap Midtrans untuk tagihan ini. */
+  bayarOnline: (id: string) => Promise<HasilPembayaranOnline>;
+  /** Tanya status pesanan Midtrans lalu muat ulang tagihan. */
+  cekStatusTagihan: (id: string) => Promise<HasilCekStatus>;
   verifikasiTagihan: (id: string, setujui: boolean) => Promise<HasilAksi>;
   buatTagihanBulanIni: () => Promise<HasilBuatTagihan>;
 }
@@ -196,7 +214,7 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
         setGrafikBulanan(grafikRes.data);
       } else {
         setPermintaanKlaim([]);
-      setGrafikBulanan([]);
+        setGrafikBulanan([]);
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -259,48 +277,34 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
     void muatData(null);
   }, [muatData]);
 
-  const register = useCallback(
-    async (
-      nama: string,
-      username: string,
-      email: string,
-      password: string,
-      nomorHp?: string,
-    ): Promise<HasilAksi> => {
+  /** Kirim aksi ke API lalu muat ulang data; galat diubah menjadi pesan. */
+  const jalankan = useCallback(
+    async (path: string, opsi: OpsiPermintaan = {}): Promise<HasilAksi> => {
       try {
-        const hasil = await apiRequest<{ message: string }>("/auth/register", {
-          method: "POST",
-          body: {
-            nama,
-            username,
-            email,
-            password,
-            nomorHp: nomorHp?.trim() || undefined,
-          },
-          token: null,
-        });
-        return { success: true, message: hasil.message };
+        const hasil = await apiRequest<{ message?: string }>(path, opsi);
+        await muatData(currentUser);
+        return { success: true, message: hasil.message ?? "Berhasil." };
       } catch (error) {
         return { success: false, message: pesanError(error) };
       }
     },
-    [],
+    [muatData, currentUser],
   );
 
-  const lupaPassword = useCallback(
-    async (identifier: string): Promise<HasilAksi> => {
+  /** Aksi yang mengubah akun sendiri: ambil ulang user dari /auth/me. */
+  const jalankanSesi = useCallback(
+    async (path: string, opsi: OpsiPermintaan): Promise<HasilAksi> => {
       try {
-        const hasil = await apiRequest<{ message: string }>("/auth/lupa-password", {
-          method: "POST",
-          body: { identifier },
-          token: null,
-        });
-        return { success: true, message: hasil.message };
+        const hasil = await apiRequest<{ message?: string }>(path, opsi);
+        const me = await apiRequest<{ user: User }>("/auth/me");
+        setCurrentUser(me.user);
+        await muatData(me.user);
+        return { success: true, message: hasil.message ?? "Berhasil." };
       } catch (error) {
         return { success: false, message: pesanError(error) };
       }
     },
-    [],
+    [muatData],
   );
 
   const perbaruiEmail = useCallback(
@@ -317,307 +321,6 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       }
     },
     [],
-  );
-
-  const tautkanAkun = useCallback(
-    async (nomorHp: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/auth/klaim", {
-          method: "POST",
-          body: { nomorHp },
-        });
-        const me = await apiRequest<{ user: User }>("/auth/me");
-        setCurrentUser(me.user);
-        await muatData(me.user);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData],
-  );
-
-  const batalkanKlaim = useCallback(async (): Promise<HasilAksi> => {
-    try {
-      const hasil = await apiRequest<{ message: string }>("/auth/klaim", {
-        method: "DELETE",
-      });
-      const me = await apiRequest<{ user: User }>("/auth/me");
-      setCurrentUser(me.user);
-      await muatData(me.user);
-      return { success: true, message: hasil.message };
-    } catch (error) {
-      return { success: false, message: pesanError(error) };
-    }
-  }, [muatData]);
-
-  const setujuiKlaim = useCallback(
-    async (userId: string, setujui: boolean, catatan?: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/klaim/${userId}`, {
-          method: "POST",
-          body: { setujui, catatan },
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const gantiPassword = useCallback(
-    async (lama: string, baru: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/auth/password", {
-          method: "PATCH",
-          body: { lama, baru },
-        });
-        const me = await apiRequest<{ user: User }>("/auth/me");
-        setCurrentUser(me.user);
-        // Muat ulang data setelah wajib-ganti-password selesai; sebelumnya
-        // endpoint data ditolak backend selama password sementara belum diganti.
-        await muatData(me.user);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData],
-  );
-
-  const aturEmailPenghuni = useCallback(
-    async (penghuniId: string, email: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(
-          `/penghuni/${penghuniId}/email-akun`,
-          { method: "PATCH", body: { email } },
-        );
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const tambahPenghuni = useCallback(
-    async (penghuniBaru: InputPenghuni): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/penghuni", {
-          method: "POST",
-          body: penghuniBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const editPenghuni = useCallback(
-    async (id: string, dataBaru: InputPenghuni): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/penghuni/${id}`, {
-          method: "PATCH",
-          body: dataBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const keluarPenghuni = useCallback(
-    async (penghuniId: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(
-          `/penghuni/${penghuniId}/checkout`,
-          { method: "POST" },
-        );
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const hapusDataPenghuniLama = useCallback(
-    async (id: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/penghuni/${id}`, {
-          method: "DELETE",
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const tambahTransaksi = useCallback(
-    async (transaksiBaru: Omit<Transaksi, "id" | "tanggal">): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/transaksi", {
-          method: "POST",
-          body: transaksiBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const ubahStatusKeluhan = useCallback(
-    async (id: string, status: StatusKeluhan): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/keluhan/${id}/status`, {
-          method: "PATCH",
-          body: { status },
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const tambahKeluhan = useCallback(
-    async (
-      keluhanBaru: Omit<Keluhan, "id" | "status" | "tanggal">,
-    ): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/keluhan", {
-          method: "POST",
-          body: keluhanBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const hapusKeluhan = useCallback(
-    async (id: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/keluhan/${id}`, {
-          method: "DELETE",
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const tambahKamar = useCallback(
-    async (kamarBaru: InputKamar): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>("/kamar", {
-          method: "POST",
-          body: kamarBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const editKamar = useCallback(
-    async (id: string, dataBaru: InputKamar): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/kamar/${id}`, {
-          method: "PATCH",
-          body: dataBaru,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const hapusKamar = useCallback(
-    async (id: string): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(`/kamar/${id}`, {
-          method: "DELETE",
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const bayarTagihan = useCallback(
-    async (
-      id: string,
-      metode: string,
-      catatan?: string,
-      bukti?: File | null,
-    ): Promise<HasilAksi> => {
-      try {
-        const form = new FormData();
-        form.set("metode", metode);
-        if (catatan) form.set("catatan", catatan);
-        if (bukti) form.set("bukti", bukti);
-
-        const hasil = await apiRequest<{ message: string }>(`/tagihan/${id}/bayar`, {
-          method: "POST",
-          form,
-        });
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
-  );
-
-  const verifikasiTagihan = useCallback(
-    async (id: string, setujui: boolean): Promise<HasilAksi> => {
-      try {
-        const hasil = await apiRequest<{ message: string }>(
-          `/tagihan/${id}/verifikasi`,
-          { method: "POST", body: { setujui } },
-        );
-        await muatData(currentUser);
-        return { success: true, message: hasil.message };
-      } catch (error) {
-        return { success: false, message: pesanError(error) };
-      }
-    },
-    [muatData, currentUser],
   );
 
   const buatTagihanBulanIni = useCallback(async (): Promise<HasilBuatTagihan> => {
@@ -637,6 +340,44 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       };
     }
   }, [muatData, currentUser]);
+
+  const bayarOnline = useCallback(
+    async (id: string): Promise<HasilPembayaranOnline> => {
+      try {
+        const hasil = await apiRequest<
+          ResponsData<{ orderId: string; token: string; clientKey: string }>
+        >(`/tagihan/${id}/midtrans`, { method: "POST" });
+        return {
+          success: true,
+          message: hasil.message ?? "Pesanan pembayaran online dibuat.",
+          data: hasil.data,
+        };
+      } catch (error) {
+        return { success: false, message: pesanError(error) };
+      }
+    },
+    [],
+  );
+
+  const cekStatusTagihan = useCallback(
+    async (id: string): Promise<HasilCekStatus> => {
+      try {
+        const hasil = await apiRequest<{ message?: string; data?: Tagihan }>(
+          `/tagihan/${id}/cek-status`,
+          { method: "POST" },
+        );
+        await muatData(currentUser);
+        return {
+          success: true,
+          message: hasil.message ?? "Status tagihan diperbarui.",
+          lunas: hasil.data?.status === "Lunas",
+        };
+      } catch (error) {
+        return { success: false, message: pesanError(error), lunas: false };
+      }
+    },
+    [muatData, currentUser],
+  );
 
   const penghuniSaya = useMemo<Penghuni | null>(() => {
     if (!currentUser?.penghuniId) return null;
@@ -673,30 +414,65 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       penghuniSaya,
       kamarSaya,
       tagihanSaya,
-      register,
       login,
       logout,
-      lupaPassword,
       perbaruiEmail,
-      tautkanAkun,
-      batalkanKlaim,
-      setujuiKlaim,
-      gantiPassword,
-      aturEmailPenghuni,
-      tambahPenghuni,
-      editPenghuni,
-      keluarPenghuni,
-      hapusDataPenghuniLama,
-      tambahTransaksi,
-      ubahStatusKeluhan,
-      tambahKeluhan,
-      hapusKeluhan,
-      tambahKamar,
-      editKamar,
-      hapusKamar,
-      bayarTagihan,
-      verifikasiTagihan,
       buatTagihanBulanIni,
+      register: (nama, username, email, password, nomorHp) =>
+        jalankan("/auth/register", {
+          method: "POST",
+          body: { nama, username, email, password, nomorHp: nomorHp?.trim() || undefined },
+          token: null,
+        }),
+      lupaPassword: (identifier) =>
+        jalankan("/auth/lupa-password", {
+          method: "POST",
+          body: { identifier },
+          token: null,
+        }),
+      tautkanAkun: (nomorHp) =>
+        jalankanSesi("/auth/klaim", { method: "POST", body: { nomorHp } }),
+      batalkanKlaim: () => jalankanSesi("/auth/klaim", { method: "DELETE" }),
+      gantiPassword: (lama, baru) =>
+        jalankanSesi("/auth/password", { method: "PATCH", body: { lama, baru } }),
+      setujuiKlaim: (userId, setujui, catatan) =>
+        jalankan(`/klaim/${userId}`, { method: "POST", body: { setujui, catatan } }),
+      aturEmailPenghuni: (penghuniId, email) =>
+        jalankan(`/penghuni/${penghuniId}/email-akun`, {
+          method: "PATCH",
+          body: { email },
+        }),
+      tambahPenghuni: (penghuniBaru) =>
+        jalankan("/penghuni", { method: "POST", body: penghuniBaru }),
+      editPenghuni: (id, dataBaru) =>
+        jalankan(`/penghuni/${id}`, { method: "PATCH", body: dataBaru }),
+      keluarPenghuni: (penghuniId) =>
+        jalankan(`/penghuni/${penghuniId}/checkout`, { method: "POST" }),
+      hapusDataPenghuniLama: (id) =>
+        jalankan(`/penghuni/${id}`, { method: "DELETE" }),
+      tambahTransaksi: (transaksiBaru) =>
+        jalankan("/transaksi", { method: "POST", body: transaksiBaru }),
+      ubahStatusKeluhan: (id, status) =>
+        jalankan(`/keluhan/${id}/status`, { method: "PATCH", body: { status } }),
+      tambahKeluhan: (keluhanBaru) =>
+        jalankan("/keluhan", { method: "POST", body: keluhanBaru }),
+      hapusKeluhan: (id) => jalankan(`/keluhan/${id}`, { method: "DELETE" }),
+      tambahKamar: (kamarBaru) =>
+        jalankan("/kamar", { method: "POST", body: kamarBaru }),
+      editKamar: (id, dataBaru) =>
+        jalankan(`/kamar/${id}`, { method: "PATCH", body: dataBaru }),
+      hapusKamar: (id) => jalankan(`/kamar/${id}`, { method: "DELETE" }),
+      bayarTagihan: (id, metode, catatan, bukti) => {
+        const form = new FormData();
+        form.set("metode", metode);
+        if (catatan) form.set("catatan", catatan);
+        if (bukti) form.set("bukti", bukti);
+        return jalankan(`/tagihan/${id}/bayar`, { method: "POST", form });
+      },
+      bayarOnline,
+      cekStatusTagihan,
+      verifikasiTagihan: (id, setujui) =>
+        jalankan(`/tagihan/${id}/verifikasi`, { method: "POST", body: { setujui } }),
     }),
     [
       kamar,
@@ -712,30 +488,14 @@ export const KosProvider = ({ children }: { children: ReactNode }) => {
       penghuniSaya,
       kamarSaya,
       tagihanSaya,
-      register,
       login,
       logout,
-      lupaPassword,
       perbaruiEmail,
-      tautkanAkun,
-      batalkanKlaim,
-      setujuiKlaim,
-      gantiPassword,
-      aturEmailPenghuni,
-      tambahPenghuni,
-      editPenghuni,
-      keluarPenghuni,
-      hapusDataPenghuniLama,
-      tambahTransaksi,
-      ubahStatusKeluhan,
-      tambahKeluhan,
-      hapusKeluhan,
-      tambahKamar,
-      editKamar,
-      hapusKamar,
-      bayarTagihan,
-      verifikasiTagihan,
       buatTagihanBulanIni,
+      bayarOnline,
+      cekStatusTagihan,
+      jalankan,
+      jalankanSesi,
     ],
   );
 

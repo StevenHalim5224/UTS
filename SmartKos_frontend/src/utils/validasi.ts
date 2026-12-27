@@ -2,7 +2,7 @@ import type { Kamar } from "../types";
 import { TIPE_KAMAR } from "../constants/kamar";
 
 /** Buang semua karakter selain angka dari nomor HP. */
-export const hanyaAngka = (value: string) => value.replace(/\D/g, "");
+const hanyaAngka = (value: string) => value.replace(/\D/g, "");
 
 /**
  * Ubah nomor HP apa pun menjadi format baku `62…` tanpa tanda plus.
@@ -23,13 +23,13 @@ export const nomorHpLokal = (value: string): string => {
   return baku.startsWith("62") ? baku.slice(2) : baku;
 };
 
-/** Nomor baku untuk dibaca manusia: `62812…` menjadi `+62 812-3456-789`. */
 /**
  * Nomor HP Indonesia: `62`, lalu `8`, digit kedua 1–3 atau 5–9,
  * total 9 sampai 12 digit setelah `+62`.
  */
-export const POLA_NOMOR_HP = /^628[1-35-9]\d{7,10}$/;
+const POLA_NOMOR_HP = /^628[1-35-9]\d{7,10}$/;
 
+/** Nomor baku untuk dibaca manusia: `62812…` menjadi `+62 812-3456-789`. */
 export const nomorHpTampil = (value: string): string => {
   const baku = normalisasiNomorHp(value);
   if (!POLA_NOMOR_HP.test(baku)) return value;

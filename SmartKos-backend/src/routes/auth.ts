@@ -7,7 +7,7 @@ import { ApiError } from "../lib/api-error.js";
 import { todayDate } from "../lib/dates.js";
 import { asyncHandler } from "../lib/http.js";
 import { catatGagalLogin, hapusRiwayatLogin, sisaBlokirLogin } from "../lib/login-limit.js";
-import { emailTerkonfigurasi, kirimEmailResetPassword } from "../lib/mailer.js";
+import { kirimEmailResetPassword } from "../lib/mailer.js";
 import { varianNomorHp } from "../lib/nomor-hp.js";
 import { buatPasswordSementara, SALT_ROUNDS } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
@@ -23,7 +23,6 @@ import {
 import { authenticate, authUserId, requirePenghuni } from "../middleware/auth.js";
 
 export const authRouter = Router();
-
 
 function buatToken(user: Pick<User, "id" | "role">): string {
   return jwt.sign({ role: user.role }, env.jwtSecret, {
@@ -169,7 +168,7 @@ authRouter.post(
     }
     catatGagalLogin(kunci);
 
-    if (!emailTerkonfigurasi()) {
+    if (!env.emailAktif) {
       throw new ApiError(
         503,
         "Fitur reset password lewat email belum dikonfigurasi. Hubungi admin kos.",

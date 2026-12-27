@@ -28,7 +28,6 @@ export const tokenStore = {
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch {
-      // abaikan
     }
   },
 };
@@ -45,7 +44,7 @@ export class ApiError extends Error {
   }
 }
 
-interface OpsiPermintaan {
+export interface OpsiPermintaan {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   form?: FormData;

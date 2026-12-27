@@ -1,4 +1,3 @@
-/** Utilitas tampilan yang dipakai bersama oleh banyak halaman. */
 
 const numberFormatter = new Intl.NumberFormat("id-ID");
 const periodeFormatter = new Intl.DateTimeFormat("id-ID", {

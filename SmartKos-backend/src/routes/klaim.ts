@@ -11,6 +11,14 @@ export const klaimRouter = Router();
 
 klaimRouter.use(authenticate, requireAdmin);
 
+function cariPenghuniNomorHp(nomorHp: string) {
+  return prisma.penghuni.findFirst({
+    where: { nomorHp: { in: varianNomorHp(nomorHp) } },
+    orderBy: { tanggalMasuk: "desc" },
+    include: { kamar: { select: { nomor: true } } },
+  });
+}
+
 /** Daftar permintaan penautan yang belum diputuskan. */
 klaimRouter.get(
   "/",
@@ -23,11 +31,7 @@ klaimRouter.get(
 
     const data = await Promise.all(
       daftar.map(async (klaim) => {
-        const target = await prisma.penghuni.findFirst({
-          where: { nomorHp: { in: varianNomorHp(klaim.nomorHp) } },
-          orderBy: { tanggalMasuk: "desc" },
-          include: { kamar: { select: { nomor: true } } },
-        });
+        const target = await cariPenghuniNomorHp(klaim.nomorHp);
 
         const sudahDipakai = target
           ? Boolean(
@@ -91,11 +95,7 @@ klaimRouter.post(
       return;
     }
 
-    const target = await prisma.penghuni.findFirst({
-      where: { nomorHp: { in: varianNomorHp(user.klaim.nomorHp) } },
-      orderBy: { tanggalMasuk: "desc" },
-      include: { kamar: { select: { nomor: true } } },
-    });
+    const target = await cariPenghuniNomorHp(user.klaim.nomorHp);
 
     if (!target) {
       throw ApiError.badRequest(

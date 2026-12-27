@@ -2,8 +2,8 @@
  * Pembatas percobaan login gagal yang disimpan di memori proses.
  * Kunci = alamat IP + username; batas 10 kali gagal per 15 menit.
  */
-export const BATAS_PERCOBAAN_LOGIN = 10;
-export const JENDELA_LOGIN_MS = 15 * 60 * 1000;
+const BATAS_PERCOBAAN_LOGIN = 10;
+const JENDELA_LOGIN_MS = 15 * 60 * 1000;
 
 const MAKS_ENTRI = 1000;
 
@@ -48,9 +48,4 @@ function bersihkanKedaluwarsa(sekarang: number): void {
   for (const [kunci, data] of riwayat) {
     if (kedaluwarsa(data, sekarang)) riwayat.delete(kunci);
   }
-}
-
-/** Hanya untuk pengujian. */
-export function resetBatasLogin(): void {
-  riwayat.clear();
 }
