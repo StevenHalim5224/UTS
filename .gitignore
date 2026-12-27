@@ -17,3 +17,5 @@ SmartKos-backend/uploads/
 AGENTS.md
 *.md
 !README.md
+.freebuff
+.cloud-attachments
